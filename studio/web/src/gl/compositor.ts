@@ -48,6 +48,24 @@ export function fadeFactor(clip: Clip, tMs: number): number {
   return Math.max(0, fin) * Math.max(0, fout);
 }
 
+/**
+ * Centred viewport mapping the project (projector) resolution into a buffer of any size,
+ * uniform scale, no stretch. `u_size` must be the project resolution so geometry and mask
+ * UVs stay in projector pixels; only this viewport changes with the buffer. A buffer with a
+ * different aspect gets black letterbox bars instead of a silent zoom.
+ */
+export function mapViewport(
+  bufW: number,
+  bufH: number,
+  projW: number,
+  projH: number,
+): { x: number; y: number; w: number; h: number } {
+  const s = Math.min(bufW / projW, bufH / projH);
+  const w = Math.max(1, Math.round(projW * s));
+  const h = Math.max(1, Math.round(projH * s));
+  return { x: Math.round((bufW - w) / 2), y: Math.round((bufH - h) / 2), w, h };
+}
+
 export interface ClipUniforms {
   /** Inverse of quadHomography(1, 1, quad), row-major. */
   invH: Mat3;
@@ -258,10 +276,17 @@ export class PreviewCompositor {
     const gl = this.gl;
     const project = this.project;
     if (!gl || !this.program || !project) return;
-    const { width, height } = this.canvas;
-    gl.viewport(0, 0, width, height);
+    // Geometry and mask UVs are in projector pixels (T-218); the buffer may be any size.
+    // Clear the whole buffer, then map the project resolution onto it with a uniform scale.
+    const bufW = this.canvas.width;
+    const bufH = this.canvas.height;
+    const projW = project.projector.width;
+    const projH = project.projector.height;
+    gl.viewport(0, 0, bufW, bufH);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    const vp = mapViewport(bufW, bufH, projW, projH);
+    gl.viewport(vp.x, vp.y, vp.w, vp.h);
 
     const active = activeClips(project, tMs);
     const activeIds = new Set(active.map((c) => c.id));
@@ -280,7 +305,7 @@ export class PreviewCompositor {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.vertexAttrib3f(1, 0, 0, 1);
-    gl.uniform2f(this.loc.u_size!, width, height);
+    gl.uniform2f(this.loc.u_size!, projW, projH);
     gl.uniform1i(this.loc.u_tex!, 0);
     gl.uniform1i(this.loc.u_mask!, 1);
     const maskedIds = new Set<string>();
@@ -430,8 +455,8 @@ export function createLiveRenderer(): LiveRenderer {
       .then((p) => {
         if (gen !== generation || !canvas || !compositor) return;
         loadedRevision = p.revision;
-        canvas.width = p.projector.width;
-        canvas.height = p.projector.height;
+        // The buffer stays at the window size; the viewport in render() maps the project
+        // onto it (T-218).
         compositor.setProject(p);
       })
       .catch(() => undefined);
@@ -466,6 +491,15 @@ export function createLiveRenderer(): LiveRenderer {
       anchor = { tMs: 0, at: performance.now(), playing: false };
       load(projectId, generation);
       const loop = () => {
+        if (canvas) {
+          const dpr = window.devicePixelRatio || 1;
+          const w = Math.round(canvas.clientWidth * dpr);
+          const h = Math.round(canvas.clientHeight * dpr);
+          if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+        }
         const t = anchor.playing ? anchor.tMs + (performance.now() - anchor.at) : anchor.tMs;
         compositor?.render(t, anchor.playing);
         raf = requestAnimationFrame(loop);

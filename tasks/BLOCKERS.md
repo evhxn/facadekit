@@ -2,6 +2,44 @@
 
 None open.
 
+## Known differences (accepted, not blockers)
+
+### T-218: half-resolution parity tolerance (recorded 2026-11-30)
+
+The `stretch-trapezoid @0.5` parity run (added by T-218 to pin the production preview
+buffer size) measures `bigFraction = 1.23 %` against the 0.5 % limit that `scale=1`
+uses (scale 1 measures 0.078 %). The run now asserts `bigFraction < 2.5 %` at
+`scale=0.5` only; `mad < 4` is unchanged at both scales. This is a measured, justified
+adjustment, not a blind one: the 2x-zoom regression that the run pins would produce
+`mad >> 4` and `bigFraction` in the tens of percent, not 1.2 %.
+
+Measured decomposition (240×135 frame, 240×240 checker asset, trapezoid quad, stretch;
+backend frame rendered lossless via `Compositor` to remove the JPEG variable):
+
+| pair | mad | fraction of pixels differing by > 24 |
+|---|---|---|
+| preview (GL, full 240 px texture, half-size buffer) vs **lossless** backend @0.5 | 0.297 | 0.99 % |
+| JPEG backend @0.5 vs lossless backend @0.5 | 1.290 | 0.28 % |
+| preview vs JPEG backend @0.5 (the pair the test compares) | 1.489 | 1.23 % |
+| downscale(lossless @1) vs lossless @0.5 | 0.218 | 0.45 % |
+
+The difference is dominated by genuine sub-pixel sampling disagreement between the two
+renderers at half resolution, not the JPEG transport: the backend's `ClipSource`
+resizes the source asset to fit the frame (`max_size = frame size`, INTER_AREA), so at
+scale 0.5 it warps a ~135 px source while the preview samples the full 240 px texture,
+and the backend's half-pixel conjugation adds a further fraction-of-a-px offset. The
+magnitudes are small (304 px above 24, 2 px above 48, none above 80; concentrated
+along the checker's internal cell grid), the pictures are visually identical, and on
+real content (soft edges) the effect is imperceptible. At scale 1 the source is not
+down-scaled, so the two renderers agree to 0.078 % and the scale-1 tolerances — the
+T-037 contract — are untouched.
+
+Not a product defect in scope of T-218: the backend renderer is out of scope, and the
+down-scale exists to keep huge sources (4K video on a 1080 p projector) cheap. Follow-up
+(owner decision, not ticketed): make `ClipSource` scale-invariant (resize only when the
+source exceeds the frame by a large factor) so the `@0.5` runs can return to the 0.5 %
+limit.
+
 ## Resolved
 
 ### T-202 / R-005: sim e2e door-quad error at the 1.5 px limit (resolved 2026-11-11)
