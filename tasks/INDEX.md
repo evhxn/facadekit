@@ -125,7 +125,7 @@ Conflict notes: T-101, T-109 and T-111 all edit `gl/compositor.ts` and add scene
 | 5 | T-215 | Clip inspector in tabs; keyboard access to timeline clips | S | 212, 214 |
 | 5 | T-216 | Effects browser with live thumbnails | S | 109, 214, 218 |
 
-Open owner decisions: **D-1** (T-213) auto-mirror to the projector on Play, recommended, versus an explicit opt-in; **D-2** (T-212) default to Fill only when the picture and surface shapes are within 15 %, otherwise Fit.
+Owner decisions (both confirmed 2026-11-29): **D-1** (T-213) fully automatic with no control at all — play/pause and page lifecycle only, no chip; **D-2** (T-212) as recommended: Fill only when the picture and surface shapes are within 15 %, otherwise Fit.
 
 Conflict notes: T-210, T-211, T-213 and T-214 all edit `pages/arrange/PreviewPane.tsx`; do them in that order. T-212 and T-215 both edit `ClipForm.tsx` and `ArrangePage.tsx`; do 212 first. T-214, T-215 and T-216 all edit `ArrangePage.tsx` and its CSS. T-218 and T-210 both touch `gl/compositor.ts` (T-218 = the `render()` header, T-210 = sources and the invalidate hook); land T-218 first. T-216's thumbnails are only correctly framed once T-218 is in. The "Show on house" behaviour specified in T-034 is replaced by T-213.
 
