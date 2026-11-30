@@ -111,6 +111,24 @@ Tracks A, B and C share no files. Track D touches `api/app.py` and `api/deps.py`
 
 Conflict notes: T-101, T-109 and T-111 all edit `gl/compositor.ts` and add scenes to `e2e/scenes.ts`; do them in the order 101 → 109 → 111. T-102, T-103 and T-105 all edit the timeline component; do them in order. T-104 and T-106 both create or extend `api/routes_ai.py`.
 
+## v1.2 Arrange player (owner request 2026-11-29)
+
+| Order | Ticket | Title | Model | Depends on |
+|---|---|---|---|---|
+| 1 | T-218 | Preview and live renderer frame the whole projector picture (2x-zoom root fix) | S | 034 |
+| 1 | T-210 | Preview repaints after a video seek and holds the last frame | S | 034 |
+| 1 | T-212 | Sensible default fit, and say when a clip is cropped | S | 034 |
+| 2 | T-211 | "Final quality" still: smooth swap, visible failure, same framing | S | 210 |
+| 3 | T-213 | Remove "Show on house"; mirror to the projector from the player | S | 210, 211 |
+| 4 | T-214 | Arrange layout: big preview, transport bar with scrubber, timeline in view | S | 213 |
+| 4 | T-217 | Projector window: re-assert on reconnect, keep last frame, flag non-exact window | S | 213, 218 |
+| 5 | T-215 | Clip inspector in tabs; keyboard access to timeline clips | S | 212, 214 |
+| 5 | T-216 | Effects browser with live thumbnails | S | 109, 214, 218 |
+
+Open owner decisions: **D-1** (T-213) auto-mirror to the projector on Play, recommended, versus an explicit opt-in; **D-2** (T-212) default to Fill only when the picture and surface shapes are within 15 %, otherwise Fit.
+
+Conflict notes: T-210, T-211, T-213 and T-214 all edit `pages/arrange/PreviewPane.tsx`; do them in that order. T-212 and T-215 both edit `ClipForm.tsx` and `ArrangePage.tsx`; do 212 first. T-214, T-215 and T-216 all edit `ArrangePage.tsx` and its CSS. T-218 and T-210 both touch `gl/compositor.ts` (T-218 = the `render()` header, T-210 = sources and the invalidate hook); land T-218 first. T-216's thumbnails are only correctly framed once T-218 is in. The "Show on house" behaviour specified in T-034 is replaced by T-213.
+
 ## v2 and later (not ticketed)
 
 Scope is in `docs/03-roadmap.md` §3–4: FPP script plugin, Pi-attached camera, audience-view correction, two projectors with blending, automatic surface detection, auto-sequencing, BYO-key generative content, phone as camera, projector power control, HEVC/60 fps presets. They are deliberately not broken into tickets: each depends on field results from the MVP and v1 (spikes S-2, S-5, S-8 in particular). Write those tickets after the v1 exit review.
