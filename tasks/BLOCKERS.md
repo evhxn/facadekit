@@ -40,6 +40,18 @@ down-scale exists to keep huge sources (4K video on a 1080 p projector) cheap. F
 source exceeds the frame by a large factor) so the `@0.5` runs can return to the 0.5 %
 limit.
 
+### T-212: the ticket's `croppedFraction` acceptance value was wrong (recorded 2026-11-30)
+
+T-212's acceptance text says `croppedFraction(1920, 1080, 0.5625, "fill")` is 0, but a 16:9
+picture drawn Fill on a 9:16 surface shows only the centred `0.5625 / (16/9) ≈ 31.6 %` of
+itself, i.e. it crops ≈ 68.4 % — the exact "zoomed in" case the ticket's own Goal describes.
+The test asserts the correct value (≈ 0.6836, and 0 for a same-shape fill); the ticket's
+second value (`@0.5` greater than 0.4) was correct and is kept (measures 0.7188).
+
+Related gap for a follow-up (not in T-212's file list, so left as is): dragging a file from
+Media onto the timeline (`Timeline.onDrop`) still creates clips with `fit: "fill"` unconditionally;
+that path should use `defaultFit` too.
+
 ## Resolved
 
 ### T-202 / R-005: sim e2e door-quad error at the 1.5 px limit (resolved 2026-11-11)

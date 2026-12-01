@@ -1,5 +1,6 @@
+import { estimateAspect, fitRects } from "../../gl/homography";
 import { newId } from "../../api/types";
-import type { Asset, Clip, Project, Track } from "../../api/types";
+import type { Asset, Clip, Project, Surface, Track } from "../../api/types";
 
 /** Half-open intervals: clips that only touch do not overlap. */
 export function overlaps(a: Clip, b: Clip): boolean {
@@ -227,4 +228,67 @@ export function duplicateClips(project: Project, ids: string[]): string[] {
     out.push(copy.id);
   }
   return out;
+}
+
+// --- Fit (T-212) ---
+
+/**
+ * "Fill" is a safe default only while picture and surface are close in shape: any further
+ * apart it reads as a visible zoom (a 16:9 video on a tall facade). Owner decision D-2.
+ */
+export const FILL_TOLERANCE = 0.15;
+
+/** width / height of a picture; null for audio or when the dimensions are unknown. */
+export function assetAspect(asset: Asset): number | null {
+  if (asset.kind === "audio") return null;
+  if (asset.width === null || asset.height === null || asset.height === 0) return null;
+  return asset.width / asset.height;
+}
+
+/** A surface's aspect; `aspect` of 0 means unknown, so fall back to the quad's mean edges. */
+export function surfaceAspect(surface: Surface): number {
+  return surface.aspect > 0 ? surface.aspect : estimateAspect(surface.quad);
+}
+
+/** Default Fit for a new clip: fill when the shapes are within FILL_TOLERANCE, else fit. */
+export function defaultFit(assetAspect: number | null, surfaceAspect: number): Clip["fit"] {
+  if (assetAspect === null || surfaceAspect <= 0) return "fit";
+  return Math.abs(assetAspect / surfaceAspect - 1) <= FILL_TOLERANCE ? "fill" : "fit";
+}
+
+/**
+ * Fit for a draft clip after its source or surface changed: keep the value the user picked by
+ * hand, otherwise re-derive it. A null surfaceAspect (whole-frame canvas, or a deleted
+ * surface) means the shape is unknown, so the current value is kept rather than guessed at.
+ */
+export function draftFit(
+  assetAspect: number | null,
+  surfaceAspect: number | null,
+  fitTouched: boolean,
+  currentFit: Clip["fit"],
+): Clip["fit"] {
+  if (fitTouched || surfaceAspect === null) return currentFit;
+  return defaultFit(assetAspect, surfaceAspect);
+}
+
+/**
+ * Share of the source picture (0..1) that a `fit` draw onto the surface cuts off. Zero for
+ * "fit" and "stretch" — both show the whole picture, with bars when the shapes differ.
+ */
+export function croppedFraction(
+  srcW: number,
+  srcH: number,
+  targetAspect: number,
+  fit: Clip["fit"],
+): number {
+  if (fit !== "fill" || srcW <= 0 || srcH <= 0 || targetAspect <= 0) return 0;
+  const [x0, y0, x1, y1] = fitRects(srcW, srcH, targetAspect, "fill").src;
+  const visible = Math.max(0, x1 - x0) * Math.max(0, y1 - y0);
+  return Math.min(1, 1 - visible / (srcW * srcH));
+}
+
+/** "Cuts off about N% of the picture." (N rounded to the nearest 5 %) for fraction >= 0.1, else null. */
+export function cropNote(fraction: number): string | null {
+  if (fraction < 0.1) return null;
+  return `Cuts off about ${Math.round((fraction * 100) / 5) * 5}% of the picture.`;
 }

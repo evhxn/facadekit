@@ -61,3 +61,7 @@
   background: var(--warn-bg);
   font-size: 13px;
 }
+/* The "Cuts off about N% of the picture." line under the Fit field. */
+.cropNote {
+  color: var(--warn);
+}

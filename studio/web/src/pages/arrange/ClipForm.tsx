@@ -10,6 +10,13 @@ import {
   type ParamSpec,
 } from "../../gl/generators";
 import InfoTip from "../../components/InfoTip";
+import {
+  assetAspect,
+  cropNote,
+  croppedFraction,
+  draftFit,
+  surfaceAspect,
+} from "./clipOps";
 import styles from "./ClipForm.module.css";
 
 const FIT_HELP: Record<Clip["fit"], string> = {
@@ -187,6 +194,42 @@ export default function ClipForm({
   const visual = assets.filter((a) => a.kind !== "audio");
   const surfaceKnown =
     clip.surface_id === CANVAS_ID || surfaces.some((s) => s.id === clip.surface_id);
+
+  // Once the user picks a Fit by hand, later asset/surface changes in the draft must not
+  // override it (T-212). Reset when a different clip is selected.
+  const [fitTouched, setFitTouched] = useState(false);
+  useEffect(() => {
+    setFitTouched(false);
+  }, [clip.id]);
+
+  /** null where the shape cannot be resolved (whole-frame canvas, missing surface). */
+  function surfaceAspectOf(id: string): number | null {
+    if (id === CANVAS_ID) return null;
+    const s = surfaces.find((x) => x.id === id);
+    return s ? surfaceAspect(s) : null;
+  }
+
+  function assetAspectOf(id: string | null): number | null {
+    if (!id) return null;
+    const a = assets.find((x) => x.id === id);
+    return a ? assetAspect(a) : null;
+  }
+
+  // "Cuts off about N% of the picture." under the Fit field for real surfaces only.
+  const noteAsset = clip.asset_id ? assets.find((a) => a.id === clip.asset_id) ?? null : null;
+  const noteSurface =
+    clip.surface_id === CANVAS_ID ? null : surfaces.find((s) => s.id === clip.surface_id) ?? null;
+  const cropNoteText =
+    !isEffect && noteAsset && noteSurface
+      ? cropNote(
+          croppedFraction(
+            noteAsset.width ?? 0,
+            noteAsset.height ?? 0,
+            surfaceAspect(noteSurface),
+            clip.fit,
+          ),
+        )
+      : null;
   return (
     <form
       className={styles.form}
@@ -224,7 +267,20 @@ export default function ClipForm({
           Media
           <select
             value={clip.asset_id ?? ""}
-            onChange={(e) => onPatch({ asset_id: e.target.value })}
+            onChange={(e) => {
+              const id = e.target.value || null;
+              const patchObj: Partial<Clip> = { asset_id: id };
+              // Draft only: keep the default fit in step with the picture's shape.
+              if (isNew) {
+                patchObj.fit = draftFit(
+                  assetAspectOf(id),
+                  surfaceAspectOf(clip.surface_id),
+                  fitTouched,
+                  clip.fit,
+                );
+              }
+              onPatch(patchObj);
+            }}
           >
             {visual.map((a) => (
               <option key={a.id} value={a.id}>
@@ -236,7 +292,22 @@ export default function ClipForm({
       )}
       <label>
         Surface
-        <select value={clip.surface_id} onChange={(e) => onPatch({ surface_id: e.target.value })}>
+        <select
+          value={clip.surface_id}
+          onChange={(e) => {
+            const patchObj: Partial<Clip> = { surface_id: e.target.value };
+            // Draft only: keep the default fit in step with the surface's shape.
+            if (isNew) {
+              patchObj.fit = draftFit(
+                assetAspectOf(clip.asset_id),
+                surfaceAspectOf(e.target.value),
+                fitTouched,
+                clip.fit,
+              );
+            }
+            onPatch(patchObj);
+          }}
+        >
           {surfaces.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
@@ -306,13 +377,17 @@ export default function ClipForm({
             Fit
             <select
               value={clip.fit}
-              onChange={(e) => onPatch({ fit: e.target.value as Clip["fit"] })}
+              onChange={(e) => {
+                setFitTouched(true);
+                onPatch({ fit: e.target.value as Clip["fit"] });
+              }}
             >
               <option value="fill">Fill</option>
               <option value="fit">Fit</option>
               <option value="stretch">Stretch</option>
             </select>
             <small>{FIT_HELP[clip.fit]}</small>
+            {cropNoteText ? <small className={styles.cropNote}>{cropNoteText}</small> : null}
           </label>
         </>
       )}

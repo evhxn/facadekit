@@ -14,10 +14,13 @@ import ClipForm, { CANVAS_ID } from "./arrange/ClipForm";
 import ClipList from "./arrange/ClipList";
 import {
   addClip,
+  assetAspect,
+  defaultFit,
   findClip,
   moveClipToTrack,
   removeClip,
   setShowAudio,
+  surfaceAspect,
   updateClip,
 } from "./arrange/clipOps";
 import MediaLibrary from "./arrange/MediaLibrary";
@@ -106,6 +109,7 @@ export default function ArrangePage() {
 
   function startDraft() {
     if (!project) return;
+    const draftSurface = project.surfaces[0] ?? null;
     setSelectedId(null);
     setMessage(null);
     setDraft({
@@ -115,12 +119,19 @@ export default function ArrangePage() {
         // No media yet: start from a solid effect so a project can be built without imports.
         asset_id: firstVisual ? firstVisual.id : null,
         generator: firstVisual ? null : defaultGenerator("solid"),
-        surface_id: project.surfaces[0]?.id ?? CANVAS_ID,
+        surface_id: draftSurface?.id ?? CANVAS_ID,
         start_ms: 0,
         duration_ms: project.timeline.duration_ms > 0 ? project.timeline.duration_ms : 5000,
         in_offset_ms: 0,
         loop: true,
-        fit: "fill",
+        // T-212 (D-2): fill only when the picture and the surface are close in shape, so a new
+        // clip does not arrive pre-zoomed; on the whole frame use the projector's own shape.
+        fit: defaultFit(
+          firstVisual ? assetAspect(firstVisual) : null,
+          draftSurface
+            ? surfaceAspect(draftSurface)
+            : project.projector.width / project.projector.height,
+        ),
         opacity: 1,
         fade_in_ms: 0,
         fade_out_ms: 0,
