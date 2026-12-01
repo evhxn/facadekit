@@ -9,11 +9,50 @@ import { useTransportTime, type Transport } from "./transport";
 import styles from "./PreviewPane.module.css";
 
 const EXACT_DELAY_MS = 400;
+const EXACT_RETRY_MS = 2000;
+const EXACT_FADE_MS = 150;
 const DRIFT_INTERVAL_MS = 2000;
 
 interface Exact {
+  /** The frameUrl(...) base; the live URL adds a rev/retry suffix. */
+  base: string;
   url: string;
   loaded: boolean;
+  /** The most recent request failed. */
+  failed: boolean;
+  /** The single automatic retry has already been issued. */
+  retried: boolean;
+}
+
+/** True when some clip on a known surface covers t — the cases a still frame makes sense in. */
+export function anyClipAt(project: Project, tMs: number): boolean {
+  for (const track of project.timeline.tracks) {
+    for (const clip of track.clips) {
+      if (tMs >= clip.start_ms && tMs < clip.start_ms + clip.duration_ms) return true;
+    }
+  }
+  return false;
+}
+
+/** Tracks prefers-reduced-motion so the still can skip its fade-in (absent in jsdom). */
+function useReducedMotion(): boolean {
+  const query = "(prefers-reduced-motion: reduce)";
+  const [reduced, setReduced] = useState(
+    () =>
+      typeof window.matchMedia === "function" ? window.matchMedia(query).matches : false,
+  );
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia(query);
+    const onChange = () => setReduced(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return reduced;
+}
+
+function withParam(base: string, extra: string): string {
+  return `${base}${base.includes("?") ? "&" : "?"}${extra}`;
 }
 
 export default function PreviewPane({
@@ -37,6 +76,7 @@ export default function PreviewPane({
   const houseRef = useRef(false);
   const [note, setNote] = useState<string | null>(null);
   const [exact, setExact] = useState<Exact | null>(null);
+  const reducedMotion = useReducedMotion();
 
   // Clips whose surface is missing are excluded from the preview.
   const previewProject = useMemo(() => {
@@ -128,10 +168,14 @@ export default function PreviewPane({
     return () => window.removeEventListener("keydown", onKey);
   }, [transport]);
 
+  // Whether the picture shows anything at the current time (a still would show black otherwise).
+  const hasVisibleClip = useMemo(() => anyClipAt(previewProject, Math.round(t)), [previewProject, t]);
+
   // Exact backend-rendered frame once paused for a moment.
   useEffect(() => {
     setExact(null);
     if (playing) return;
+    if (!hasVisibleClip) return; // nothing to show: keep the live picture
     let cancelled = false;
     const timer = setTimeout(() => {
       void (async () => {
@@ -143,14 +187,45 @@ export default function PreviewPane({
         if (cancelled) return;
         const rev = useProjectStore.getState().project?.revision ?? 0;
         const base = frameUrl(pid, Math.round(t), 0.5);
-        setExact({ url: `${base}${base.includes("?") ? "&" : "?"}rev=${rev}`, loaded: false });
+        setExact({
+          base,
+          url: withParam(base, `rev=${rev}`),
+          loaded: false,
+          failed: false,
+          retried: false,
+        });
       })();
     }, EXACT_DELAY_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [playing, t, contentKey, pid]);
+  }, [playing, t, contentKey, pid, hasVisibleClip]);
+
+  // One retry, two seconds after a failed still. After that the badge stays until the next
+  // pause; the live canvas underneath is always still correct.
+  useEffect(() => {
+    if (!exact || exact.loaded || !exact.failed || exact.retried || playing) return;
+    const base = exact.base;
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          await useProjectStore.getState().saveNow();
+        } catch {
+          // keep the WebGL preview
+        }
+        const rev = useProjectStore.getState().project?.revision ?? 0;
+        // `failed` stays true (the badge stays up while the retry is in flight); a success
+        // clears it via onLoad, a failure leaves it on until the next pause.
+        setExact((e) =>
+          e && !e.loaded && e.base === base
+            ? { ...e, url: withParam(base, `rev=${rev}&retry=1`), loaded: false, retried: true }
+            : e,
+        );
+      })();
+    }, EXACT_RETRY_MS);
+    return () => clearTimeout(timer);
+  }, [exact, playing]);
 
   // --- Show on house ---
   const failHouse = useCallback((e: unknown) => {
@@ -231,11 +306,16 @@ export default function PreviewPane({
         {exact ? (
           <img
             className={styles.exact}
-            style={{ visibility: exact.loaded ? "visible" : "hidden" }}
+            style={{
+              opacity: exact.loaded ? 1 : 0,
+              transition: reducedMotion ? "none" : `opacity ${EXACT_FADE_MS}ms ease`,
+            }}
             src={exact.url}
             alt="Exact rendered frame"
-            onLoad={() => setExact((e) => (e ? { ...e, loaded: true } : e))}
-            onError={() => setExact(null)}
+            onLoad={() =>
+              setExact((e) => (e ? { ...e, loaded: true, failed: false } : e))
+            }
+            onError={() => setExact((e) => (e && !e.loaded ? { ...e, failed: true } : e))}
           />
         ) : null}
         {exact?.loaded ? (
@@ -244,6 +324,13 @@ export default function PreviewPane({
             title="This still frame is exactly what the finished video will show. While playing, a quicker preview is shown."
           >
             Final quality
+          </span>
+        ) : exact?.failed ? (
+          <span
+            className={styles.badge}
+            title="The live preview is still correct; this only affects the extra-sharp still."
+          >
+            Exact frame unavailable
           </span>
         ) : null}
       </div>
