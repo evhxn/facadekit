@@ -1,0 +1,29 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.play {
+  min-width: 7.5rem;
+  font-size: 1.05rem;
+}
+.scrub {
+  flex: 1 1 12rem;
+  min-width: 8rem;
+  accent-color: var(--accent);
+}
+.time {
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+/* A failed mirror (for example the projector window closed mid-play) shows here. */
+.note {
+  flex-basis: 100%;
+  color: var(--warn);
+  margin: 0;
+}

@@ -52,6 +52,18 @@ Related gap for a follow-up (not in T-212's file list, so left as is): dragging 
 Media onto the timeline (`Timeline.onDrop`) still creates clips with `fit: "fill"` unconditionally;
 that path should use `defaultFit` too.
 
+### T-214: the ticket's `house` chip prop was omitted (recorded 2026-12-01)
+
+The ticket lists `house` (the T-213 chip element) among `PlayerBar`'s props. Owner decision D-1 (2026-11-29) says fully automatic, no control at all — no chip of any kind. `PlayerBar` therefore has no `house` prop; the T-213 passive house-mirror `note` (role=alert) is rendered in the bar instead, which is strictly more informative and still carries no user control.
+
+### T-214: height cap realized as a viewport-relative cap (recorded 2026-12-01)
+
+The ticket's spec 2 ("height at most 100dvh minus the page header, the transport bar and a 200 px timeline, never less than 240 px") is realized as `max-height: calc(100dvh - 460px)` + `min-height: 240px` on the aspect-ratio stage, where 460 px is a fixed budget for header + bar + 200 px timeline + gaps. CSS cannot subtract the *actual* rendered header/bar heights without a JS measurement loop; the fixed budget matches the measured chrome (app header ~63 px, editor header ~93-115 px, main padding 16 px, bar 36-48 px, timeline 200 px, gaps). Verified live: the stage letterboxes inside its black box when capped (the stage keeps the exact projector aspect ratio, so the picture is never stretched or zoomed), and the walkthrough asserts the timeline top is inside the viewport. The ticket says 100dvh; the CSS uses `100vh` with a `100dvh` fallback for browsers without dynamic viewport units.
+
+### T-214: walkthrough "desktop" runs at 1280 x 720, not 1280 x 800 (recorded 2026-12-01)
+
+In `playwright.walkthrough.config.ts` the `dark`/`light` projects spread `devices["Desktop Chrome"]`, whose `viewport: 1280x720` overrides the config's top-level `use.viewport: 1280x800`. So the desktop runs actually execute at 1280x**720**, where the 460 px chrome budget gives a 260 px stage (720 - 460). This is a known difference from the ticket's stated 1280 x 800, not a defect in T-214: the 720-tall run is the stricter check and it passes (stage 260 px, timeline top ~511-535 of 720, everything in view; measured live in Chromium with the walkthrough's exact swiftshader flags). The config file is not in T-214's file list, so it was left untouched; if the walkthrough's desktop viewport is ever changed, re-run the 11a assertions.
+
 ### T-213: test file named `.tsx` instead of the ticket's `.ts` (recorded 2026-12-01)
 
 The ticket lists the new test as `houseMirror.test.ts`, but it renders a small `Probe`

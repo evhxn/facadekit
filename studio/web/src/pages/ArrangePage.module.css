@@ -5,7 +5,8 @@
  */
 .page {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 360px;
+  /* T-214: the media column yields 40 px to the main column so the preview can be bigger. */
+  grid-template-columns: 180px minmax(0, 1fr) 360px;
   grid-template-rows: auto 1fr;
   grid-template-areas:
     "library preview centre"

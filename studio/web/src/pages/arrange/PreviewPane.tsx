@@ -3,8 +3,7 @@ import { assetUrl, frameUrl } from "../../api/client";
 import type { Project } from "../../api/types";
 import { PreviewCompositor } from "../../gl/compositor";
 import { useProjectStore } from "../../state/projectStore";
-import { formatDuration } from "./MediaLibrary";
-import { useHouseMirror } from "./houseMirror";
+import PlayerBar from "./PlayerBar";
 import { useTransportTime, type Transport } from "./transport";
 import styles from "./PreviewPane.module.css";
 
@@ -73,8 +72,6 @@ export default function PreviewPane({
   transportRef.current = transport;
   const [exact, setExact] = useState<Exact | null>(null);
   const reducedMotion = useReducedMotion();
-  // T-213 (D-1): the house mirror runs fully from the player; only a failed mirror shows.
-  const { note: houseNote } = useHouseMirror(transport, pid, project.revision);
 
   // Clips whose surface is missing are excluded from the preview.
   const previewProject = useMemo(() => {
@@ -267,35 +264,12 @@ export default function PreviewPane({
         ) : null}
       </div>
       {audioId ? <audio ref={audioRef} src={assetUrl(pid, audioId)} preload="auto" /> : null}
-      <div className={styles.transport}>
-        <button
-          type="button"
-          className={`primary ${styles.play}`}
-          onClick={() => (playing ? transport.pause() : transport.play())}
-          aria-keyshortcuts="Space"
-          title={playing ? "Pause (Space)" : "Play (Space)"}
-        >
-          <span aria-hidden="true">{playing ? "❚❚ " : "▶ "}</span>
-          {playing ? "Pause" : "Play"}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            transport.pause();
-            transport.seek(0);
-          }}
-        >
-          Back to start
-        </button>
-        <span className={styles.time} aria-label="Time">
-          {formatDuration(t)}
-        </span>
-      </div>
-      {houseNote ? (
-        <p role="alert" className={styles.note}>
-          {houseNote}
-        </p>
-      ) : null}
+      <PlayerBar
+        transport={transport}
+        durationMs={project.timeline.duration_ms}
+        projectId={pid}
+        revision={project.revision}
+      />
     </section>
   );
 }

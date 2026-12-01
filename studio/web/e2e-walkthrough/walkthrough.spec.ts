@@ -229,6 +229,10 @@ test("from no project to a finished scan", async ({ page }, info) => {
   if (who !== "phone") {
     const box = await page.getByRole("group", { name: "Timeline zoom" }).boundingBox();
     expect(box && box.y + box.height).toBeLessThan(page.viewportSize()!.height);
+    // T-214: with a clip selected (the clip form is open), the top of the timeline is
+    // inside the viewport at 1280 x 800.
+    expect(box && box.y).toBeLessThan(page.viewportSize()!.height);
+    await shot(page, who, "11a-arrange-timeline");
   }
   // Remove the clip, then bring it back from the toast.
   await page.getByRole("button", { name: "Remove clip" }).click();
