@@ -52,6 +52,14 @@ Related gap for a follow-up (not in T-212's file list, so left as is): dragging 
 Media onto the timeline (`Timeline.onDrop`) still creates clips with `fit: "fill"` unconditionally;
 that path should use `defaultFit` too.
 
+### T-213: test file named `.tsx` instead of the ticket's `.ts` (recorded 2026-12-01)
+
+The ticket lists the new test as `houseMirror.test.ts`, but it renders a small `Probe`
+component, so it must be `houseMirror.test.tsx`: the web eslint config uses the TypeScript
+parser without an explicit `ecmaFeatures.jsx`, which only enables JSX for `.tsx` files (a
+`.ts` file with JSX is a parse error). Vitest's default include pattern already picks up
+`.test.tsx`, so no config change was needed.
+
 ## Resolved
 
 ### T-202 / R-005: sim e2e door-quad error at the 1.5 px limit (resolved 2026-11-11)

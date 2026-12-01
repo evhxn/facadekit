@@ -1,17 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, assetUrl, frameUrl, projectorShow, projectorTransport } from "../../api/client";
-import { userMessage } from "../../api/errors";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { assetUrl, frameUrl } from "../../api/client";
 import type { Project } from "../../api/types";
 import { PreviewCompositor } from "../../gl/compositor";
 import { useProjectStore } from "../../state/projectStore";
 import { formatDuration } from "./MediaLibrary";
+import { useHouseMirror } from "./houseMirror";
 import { useTransportTime, type Transport } from "./transport";
 import styles from "./PreviewPane.module.css";
 
 const EXACT_DELAY_MS = 400;
 const EXACT_RETRY_MS = 2000;
 const EXACT_FADE_MS = 150;
-const DRIFT_INTERVAL_MS = 2000;
 
 interface Exact {
   /** The frameUrl(...) base; the live URL adds a rev/retry suffix. */
@@ -72,11 +71,10 @@ export default function PreviewPane({
   // project id) re-renders with fresh state even if the Transport instance changes.
   const transportRef = useRef(transport);
   transportRef.current = transport;
-  const [house, setHouse] = useState(false);
-  const houseRef = useRef(false);
-  const [note, setNote] = useState<string | null>(null);
   const [exact, setExact] = useState<Exact | null>(null);
   const reducedMotion = useReducedMotion();
+  // T-213 (D-1): the house mirror runs fully from the player; only a failed mirror shows.
+  const { note: houseNote } = useHouseMirror(transport, pid, project.revision);
 
   // Clips whose surface is missing are excluded from the preview.
   const previewProject = useMemo(() => {
@@ -227,72 +225,6 @@ export default function PreviewPane({
     return () => clearTimeout(timer);
   }, [exact, playing]);
 
-  // --- Show on house ---
-  const failHouse = useCallback((e: unknown) => {
-    if (e instanceof ApiError && e.code === "PROJECTOR_NOT_CONNECTED") {
-      houseRef.current = false;
-      setHouse(false);
-      setNote(userMessage(e.code, e.message));
-    }
-  }, []);
-
-  const sendTransport = useCallback(async () => {
-    if (!houseRef.current) return;
-    const p = useProjectStore.getState().project;
-    if (!p) return;
-    try {
-      await projectorTransport({
-        project_id: p.id,
-        playing: transport.playing,
-        t_ms: Math.round(transport.tMs),
-        revision: p.revision,
-      });
-    } catch (e) {
-      failHouse(e);
-    }
-  }, [transport, failHouse]);
-
-  async function toggleHouse(on: boolean) {
-    setNote(null);
-    if (!on) {
-      houseRef.current = false;
-      setHouse(false);
-      await projectorShow({ mode: "blank" }).catch(() => {});
-      return;
-    }
-    try {
-      await useProjectStore.getState().saveNow();
-      await projectorShow({ mode: "compositor", project_id: pid });
-      houseRef.current = true;
-      setHouse(true);
-      await sendTransport();
-    } catch (e) {
-      failHouse(e);
-    }
-  }
-
-  useEffect(() => transport.onChange(() => void sendTransport()), [transport, sendTransport]);
-
-  useEffect(() => {
-    if (house) void sendTransport();
-  }, [project.revision, house, sendTransport]);
-
-  useEffect(() => {
-    if (!house || !playing) return;
-    const id = setInterval(() => void sendTransport(), DRIFT_INTERVAL_MS);
-    return () => clearInterval(id);
-  }, [house, playing, sendTransport]);
-
-  useEffect(
-    () => () => {
-      if (houseRef.current) {
-        houseRef.current = false;
-        void projectorShow({ mode: "blank" }).catch(() => {});
-      }
-    },
-    [],
-  );
-
   return (
     <section className={styles.pane} aria-label="Preview">
       <div className={styles.stage} style={{ aspectRatio: `${pw} / ${ph}` }}>
@@ -359,20 +291,9 @@ export default function PreviewPane({
           {formatDuration(t)}
         </span>
       </div>
-      <label className={styles.house}>
-        <input
-          type="checkbox"
-          checked={house}
-          onChange={(e) => void toggleHouse(e.target.checked)}
-        />
-        Show on house
-      </label>
-      <p className={styles.houseHelp}>
-        Plays the preview on the real projector too, so you can watch it on the house.
-      </p>
-      {note ? (
+      {houseNote ? (
         <p role="alert" className={styles.note}>
-          {note}
+          {houseNote}
         </p>
       ) : null}
     </section>

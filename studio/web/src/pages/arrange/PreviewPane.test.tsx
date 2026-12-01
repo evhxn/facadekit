@@ -5,6 +5,10 @@ import { frameUrl } from "../../api/client";
 import { newId, type Clip, type Project } from "../../api/types";
 import { Transport } from "./transport";
 
+vi.mock("../../api/events", () => ({
+  connectEvents: vi.fn(() => () => {}),
+}));
+
 vi.mock("../../api/client", () => ({
   ApiError: class ApiError extends Error {
     code: string;
@@ -15,6 +19,13 @@ vi.mock("../../api/client", () => ({
       this.status = status;
     }
   },
+  projectorStatus: vi.fn().mockResolvedValue({
+    connected: false,
+    width: null,
+    height: null,
+    dpr: null,
+    mode: "blank",
+  }),
   assetUrl: vi.fn((pid: string, aid: string) => `/api/v1/projects/${pid}/assets/${aid}/file`),
   frameUrl: vi.fn((pid: string, tMs: number, scale: number) =>
     `/api/v1/projects/${pid}/frame?t_ms=${tMs}&scale=${scale}`,
@@ -74,6 +85,14 @@ describe("PreviewPane exact still (T-211)", () => {
     cleanup();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("renders no house control of any kind (D-1: fully automatic)", () => {
+    const project = makeProject([clip("a", 0, 10000)]);
+    const transport = new Transport({ duration: () => project.timeline.duration_ms });
+    render(<PreviewPane project={project} transport={transport} />);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByText(/house/i)).toBeNull();
   });
 
   it("anyClipAt reports the half-open clip window", () => {
