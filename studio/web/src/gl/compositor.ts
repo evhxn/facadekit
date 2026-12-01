@@ -133,13 +133,28 @@ const transpose = (m: Mat3): Float32Array =>
 interface Entry {
   assetId: string;
   source: ClipTextureSource;
+  /** Unsubscribes the source's onFrame callback. */
+  unsubFrame: () => void;
 }
 
 const LOOKAHEAD_MS = 2000;
 
+export interface CompositorOptions {
+  assetUrl: (assetId: string) => string;
+  /**
+   * Called (at most once per frame, after a source reports a new frame: a video
+   * finished seeking or an image finished loading) so the caller can re-render a
+   * paused preview. Invoked on the next animation frame; at once where there is
+   * no requestAnimationFrame.
+   */
+  onInvalidate?: () => void;
+  preserveDrawingBuffer?: boolean;
+}
+
 export class PreviewCompositor {
   private gl: WebGL2RenderingContext | null;
   private program: WebGLProgram | null = null;
+  private invalidQueued = false;
   private buffer: WebGLBuffer | null = null;
   private uvwBuffer: WebGLBuffer | null = null;
   private indexBuffer: WebGLBuffer | null = null;
@@ -152,7 +167,7 @@ export class PreviewCompositor {
 
   constructor(
     private canvas: HTMLCanvasElement,
-    private opts: { assetUrl: (assetId: string) => string; preserveDrawingBuffer?: boolean },
+    private opts: CompositorOptions,
   ) {
     this.gl = canvas.getContext("webgl2", {
       alpha: false,
@@ -236,7 +251,10 @@ export class PreviewCompositor {
         seen.add(clip.id);
         const existing = this.sources.get(clip.id);
         if (existing && existing.assetId === clip.asset_id) continue;
-        if (existing && gl) existing.source.dispose(gl);
+        if (existing) {
+          existing.unsubFrame();
+          if (gl) existing.source.dispose(gl);
+        }
         const asset = project.assets.find((a) => a.id === clip.asset_id);
         if (!asset || asset.kind === "audio") {
           this.sources.delete(clip.id);
@@ -245,15 +263,41 @@ export class PreviewCompositor {
         const url = this.opts.assetUrl(clip.asset_id);
         const source =
           asset.kind === "image" ? new ImageSource(url) : new VideoSource(url, asset.duration_ms);
-        this.sources.set(clip.id, { assetId: clip.asset_id, source });
+        this.sources.set(clip.id, {
+          assetId: clip.asset_id,
+          source,
+          // Re-render a paused preview once this source reports a new frame
+          // (a finished seek or a loaded image).
+          unsubFrame: source.onFrame(() => this.queueInvalidate()),
+        });
       }
     }
     for (const [id, entry] of this.sources) {
       if (!seen.has(id)) {
+        entry.unsubFrame();
         if (gl) entry.source.dispose(gl);
         this.sources.delete(id);
       }
     }
+  }
+
+  /**
+   * Coalesce source frame events into at most one onInvalidate per frame. Several
+   * sources firing in the same frame queue one render; with no requestAnimationFrame
+   * (unit tests) the callback runs at once.
+   */
+  private queueInvalidate(): void {
+    const cb = this.opts.onInvalidate;
+    if (!cb || this.invalidQueued) return;
+    if (typeof requestAnimationFrame !== "function") {
+      cb();
+      return;
+    }
+    this.invalidQueued = true;
+    requestAnimationFrame(() => {
+      this.invalidQueued = false;
+      cb();
+    });
   }
 
   /** Resolves once every image source has loaded (video sources are not awaited). */
@@ -420,8 +464,11 @@ export class PreviewCompositor {
 
   dispose(): void {
     const gl = this.gl;
+    for (const e of this.sources.values()) {
+      e.unsubFrame();
+      if (gl) e.source.dispose(gl);
+    }
     if (gl) {
-      for (const e of this.sources.values()) e.source.dispose(gl);
       this.masks.dispose(gl);
       if (this.dummyMask) gl.deleteTexture(this.dummyMask);
       if (this.program) gl.deleteProgram(this.program);
@@ -429,6 +476,7 @@ export class PreviewCompositor {
       if (this.uvwBuffer) gl.deleteBuffer(this.uvwBuffer);
       if (this.indexBuffer) gl.deleteBuffer(this.indexBuffer);
     }
+    this.invalidQueued = false;
     this.sources.clear();
     this.program = null;
     this.buffer = null;

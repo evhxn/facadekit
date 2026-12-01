@@ -29,6 +29,10 @@ export default function PreviewPane({
   const audioRef = useRef<HTMLAudioElement>(null);
   const t = useTransportTime(transport);
   const [playing, setPlaying] = useState(transport.playing);
+  // Always-current transport so the compositor's onInvalidate (created once per
+  // project id) re-renders with fresh state even if the Transport instance changes.
+  const transportRef = useRef(transport);
+  transportRef.current = transport;
   const [house, setHouse] = useState(false);
   const houseRef = useRef(false);
   const [note, setNote] = useState<string | null>(null);
@@ -58,7 +62,15 @@ export default function PreviewPane({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const comp = new PreviewCompositor(canvas, { assetUrl: (aid) => assetUrl(pid, aid) });
+    const comp = new PreviewCompositor(canvas, {
+      assetUrl: (aid) => assetUrl(pid, aid),
+      // A source reported a new frame while paused (finished seek, loaded image):
+      // repaint now instead of leaving the preview black or stale.
+      onInvalidate: () => {
+        const tr = transportRef.current;
+        compRef.current?.render(tr.tMs, tr.playing);
+      },
+    });
     compRef.current = comp;
     return () => {
       comp.dispose();
