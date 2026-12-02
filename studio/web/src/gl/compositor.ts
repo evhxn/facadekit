@@ -488,58 +488,120 @@ export class PreviewCompositor {
   }
 }
 
-/** Live renderer for the projector window: own canvas above the 2D one, rAF loop. */
+/**
+ * Live renderer for the projector window: one canvas above the 2D one, one GL context,
+ * rAF loop. A repeated `start()` for the same parent reuses the compositor and its
+ * preserved last frame instead of blacking out (T-217); `stop()` pauses the sources but
+ * keeps the canvas for an instant restart. The live canvas is hidden until the first
+ * frame of a loaded project has rendered, so a window whose project never loads keeps
+ * the 2D "Live preview" placeholder beneath it rather than a black flash.
+ */
 export function createLiveRenderer(): LiveRenderer {
   let canvas: HTMLCanvasElement | null = null;
+  let parent: ParentNode | null = null;
   let compositor: PreviewCompositor | null = null;
   let raf = 0;
+  let running = false;
   let generation = 0;
+  let currentProject = "";
+  let requestedProjectId = "";
+  let loadedProjectId = "";
   let loadedRevision = -1;
   let requestedRevision = -1;
+  /** A project is currently loaded into the compositor. */
+  let hasProject = false;
+  /** The live buffer shows a frame of a loaded project (visibility gate). */
+  let everRendered = false;
+  let projectCb: ((p: Project) => void) | null = null;
   let anchor = { tMs: 0, at: 0, playing: false };
+
+  const scheduleFrame = (fn: () => void): void => {
+    raf =
+      typeof requestAnimationFrame === "function"
+        ? requestAnimationFrame(fn)
+        : (setTimeout(fn, 16) as unknown as number);
+  };
+  const cancelFrame = (): void => {
+    if (raf === 0) return;
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+    else clearTimeout(raf as unknown as ReturnType<typeof setTimeout>);
+    raf = 0;
+  };
 
   const load = (projectId: string, gen: number) => {
     void getProject(projectId)
       .then((p) => {
-        if (gen !== generation || !canvas || !compositor) return;
+        // A newer start() or a teardown invalidated this fetch; do not apply it.
+        if (gen !== generation || requestedProjectId !== projectId || !compositor) return;
+        loadedProjectId = p.id;
         loadedRevision = p.revision;
+        hasProject = true;
         // The buffer stays at the window size; the viewport in render() maps the project
         // onto it (T-218).
         compositor.setProject(p);
+        projectCb?.(p);
       })
       .catch(() => undefined);
   };
 
-  const teardown = () => {
+  const reset = (): void => {
     generation++;
-    cancelAnimationFrame(raf);
+    running = false;
+    cancelFrame();
     compositor?.dispose();
     canvas?.remove();
     compositor = null;
     canvas = null;
+    parent = null;
+    currentProject = "";
+    requestedProjectId = "";
+    loadedProjectId = "";
     loadedRevision = -1;
     requestedRevision = -1;
+    hasProject = false;
+    everRendered = false;
   };
-
-  let currentProject = "";
 
   return {
     start(projectId, base) {
-      teardown();
+      const p = base.parentElement ?? document.body;
+      // One canvas and one GL context per parent: reuse when possible so a re-asserted
+      // show keeps the preserved buffer; otherwise build fresh.
+      if (canvas === null || compositor === null || parent !== p || !canvas.isConnected) {
+        reset();
+        const c = document.createElement("canvas");
+        c.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;background:#000";
+        p.appendChild(c);
+        canvas = c;
+        parent = p;
+        compositor = new PreviewCompositor(c, {
+          // Reads the live project id: the compositor is reused across projects.
+          assetUrl: (aid) => apiAssetUrl(currentProject, aid),
+          // Keep the last frame across re-asserted shows and project reloads.
+          preserveDrawingBuffer: true,
+        });
+      }
       currentProject = projectId;
-      const c = document.createElement("canvas");
-      c.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;background:#000";
-      c.width = base.width;
-      c.height = base.height;
-      (base.parentElement ?? document.body).appendChild(c);
-      canvas = c;
-      compositor = new PreviewCompositor(c, {
-        assetUrl: (aid) => apiAssetUrl(projectId, aid),
-      });
+      requestedProjectId = projectId;
+      // A re-asserted show of the already-loaded project needs no re-fetch; the rAF
+      // loop keeps rendering it. Any assignment to canvas.width would clear the
+      // buffer, so only resize when the window size actually changed.
+      if (loadedProjectId !== projectId || loadedRevision < 0) {
+        requestedRevision = -1;
+        load(projectId, generation);
+      }
+      if (canvas.width !== base.width || canvas.height !== base.height) {
+        canvas.width = base.width;
+        canvas.height = base.height;
+      }
+      // Until the first frame of a loaded project has rendered, show the 2D
+      // placeholder beneath instead of an empty buffer.
+      canvas.style.visibility = everRendered ? "visible" : "hidden";
       anchor = { tMs: 0, at: performance.now(), playing: false };
-      load(projectId, generation);
-      const loop = () => {
-        if (canvas) {
+      if (!running) {
+        running = true;
+        const loop = () => {
+          if (!running || !canvas) return;
           const dpr = window.devicePixelRatio || 1;
           const w = Math.round(canvas.clientWidth * dpr);
           const h = Math.round(canvas.clientHeight * dpr);
@@ -547,22 +609,42 @@ export function createLiveRenderer(): LiveRenderer {
             canvas.width = w;
             canvas.height = h;
           }
-        }
-        const t = anchor.playing ? anchor.tMs + (performance.now() - anchor.at) : anchor.tMs;
-        compositor?.render(t, anchor.playing);
-        raf = requestAnimationFrame(loop);
-      };
-      raf = requestAnimationFrame(loop);
+          const t = anchor.playing ? anchor.tMs + (performance.now() - anchor.at) : anchor.tMs;
+          compositor?.render(t, anchor.playing);
+          if (hasProject && !everRendered) {
+            everRendered = true;
+            canvas.style.visibility = "visible";
+          }
+          scheduleFrame(loop);
+        };
+        scheduleFrame(loop);
+      }
     },
     transport(msg: TransportMessage) {
       anchor = { tMs: msg.t_ms, at: performance.now(), playing: msg.playing };
-      if (msg.revision !== loadedRevision && msg.revision !== requestedRevision && compositor) {
+      if (
+        msg.revision !== loadedRevision &&
+        msg.revision !== requestedRevision &&
+        compositor
+      ) {
         requestedRevision = msg.revision;
         load(currentProject, generation);
       }
     },
     stop() {
-      teardown();
+      // Pause but keep the canvas and GL context: the next start() restarts instantly
+      // on the preserved buffer.
+      generation++;
+      running = false;
+      cancelFrame();
+      compositor?.render(anchor.tMs, false);
+      if (canvas) canvas.style.visibility = "hidden";
+    },
+    onProject(cb) {
+      projectCb = cb;
+      return () => {
+        if (projectCb === cb) projectCb = null;
+      };
     },
   };
 }

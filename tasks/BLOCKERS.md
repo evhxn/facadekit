@@ -4,6 +4,25 @@ None open.
 
 ## Known differences (accepted, not blockers)
 
+### T-217: refreshing the projector window while the show is paused renders from t=0 (recorded 2026-12-01)
+
+The hello re-assert re-sends the `compositor` message, but `transport` is deliberately
+never remembered: a window refresh while the show is **paused** re-asserts the compositor
+yet the new window renders from t=0, and the T-213 drift timer is off while paused, so
+nothing corrects the position until the user presses Play again (the play transition and
+the drift then re-send the player's real position within one 2 s interval). The ticket
+says "no ack" for the re-asserted message and never asks for a transport re-assert; the
+player remains the single source of truth for position (D-1). Candidate follow-up (not
+ticketed): have the hub also remember the last `transport` so a refresh while paused
+lands on the paused frame instead of t=0.
+
+### T-217: the mismatch note re-arms on every compositor message, not only connect/resize (recorded 2026-12-01)
+
+The ticket says the note shows "after connect and after each resize"; the implementation
+also re-arms it on every other compositor message (each re-asserted show, a revision
+reload) because those re-run the same window/project comparison, and it is never wrong to
+remind again while the window is genuinely non-exact — only 5 s long and auto-hiding.
+
 ### T-218: half-resolution parity tolerance (recorded 2026-11-30)
 
 The `stretch-trapezoid @0.5` parity run (added by T-218 to pin the production preview
