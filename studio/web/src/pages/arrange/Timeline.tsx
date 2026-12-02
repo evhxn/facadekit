@@ -422,6 +422,40 @@ export default function Timeline({
     el.scrollLeft = 0;
   }
 
+  /**
+   * Arrow keys move the keyboard focus between clips: Left/Right to the previous/next clip on
+   * the same layer (by start time), Up/Down to the clip nearest in time on the layer above or
+   * below. Stays put when the neighbouring layer is empty or the focus is on the top layer's
+   * only row above it (row 0 is the "new layer" drop row, which holds no clips).
+   */
+  function moveFocus(clipId: string, key: string) {
+    const found = findClip(projectRef.current, clipId);
+    if (!found) return;
+    const row = rowOfTrack(tracks.indexOf(found.track));
+    const clipsAt = (r: number): Clip[] => {
+      const t = tracks[nTracks - r];
+      return t ? [...t.clips].sort((a, b) => a.start_ms - b.start_ms) : [];
+    };
+    let target: Clip | null = null;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      const list = clipsAt(row);
+      const i = list.findIndex((c) => c.id === clipId);
+      if (i >= 0) target = list[i + (key === "ArrowRight" ? 1 : -1)] ?? null;
+    } else {
+      const nextRow = row + (key === "ArrowDown" ? 1 : -1);
+      if (nextRow < 1 || nextRow > nTracks) return;
+      const list = clipsAt(nextRow);
+      if (list.length === 0) return;
+      const from = found.clip;
+      target = list.reduce((best, c) =>
+        Math.abs(c.start_ms - from.start_ms) < Math.abs(best.start_ms - from.start_ms) ? c : best,
+      );
+    }
+    if (target)
+      (contentRef.current?.querySelector(`[data-clip-id="${target.id}"]`) as HTMLElement | null)
+        ?.focus();
+  }
+
   function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     if (!e.ctrlKey && !e.metaKey && !e.altKey) {
       if (e.key === "+" || e.key === "=") {
@@ -435,11 +469,18 @@ export default function Timeline({
         return;
       }
     }
-    // Enter on a focused clip opens its settings.
     const clipId = (e.target as HTMLElement).dataset?.clipId;
-    if (e.key === "Enter" && clipId) {
+    // Enter or Space on a focused clip selects it; again on an already selected clip it opens
+    // its settings (like a double-click).
+    if ((e.key === "Enter" || e.key === " ") && clipId) {
       e.preventDefault();
-      onOpen(clipId);
+      if (selectedIds.includes(clipId)) onOpen(clipId);
+      else onSelect([clipId]);
+      return;
+    }
+    if (clipId && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault();
+      moveFocus(clipId, e.key);
       return;
     }
     // With nothing selected, keys act on the clip that has the keyboard focus.
@@ -524,7 +565,7 @@ export default function Timeline({
       <div className={styles.toolbar}>
         <span className={styles.toolHint} id="timeline-hint">
           Drag a clip to move it, drag its edge to shorten it, double-click (or Enter) for its
-          settings. Click the ruler to move the play line.
+          settings; arrow keys move between clips. Click the ruler to move the play line.
         </span>
         <label className={styles.toolCheck}>
           <input
@@ -604,11 +645,18 @@ export default function Timeline({
               const dur = g ? g.duration_ms : clip.duration_ms;
               const row = g ? g.row : rowOfTrack(ti);
               const asset = project.assets.find((a) => a.id === clip.asset_id);
+              // Roving tabindex: one Tab stop per layer row — the row's first clip by start
+              // time, or the selected one when the row has a selection.
+              const selectedInRow = track.clips.find((c) => selectedIds.includes(c.id));
+              const tabStopId =
+                (selectedInRow ??
+                  [...track.clips].sort((a, b) => a.start_ms - b.start_ms)[0])
+                  ?.id ?? null;
               return (
                 <div
                   key={clip.id}
                   role="button"
-                  tabIndex={0}
+                  tabIndex={tabStopId === clip.id ? 0 : -1}
                   aria-label={`Clip ${clipLabel(project, clip)}`}
                   aria-pressed={selectedIds.includes(clip.id)}
                   data-clip-id={clip.id}

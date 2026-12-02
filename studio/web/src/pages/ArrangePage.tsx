@@ -11,7 +11,7 @@ import UndoButtons, { useUndoShortcuts } from "../components/UndoButtons";
 import PageState from "../components/PageState";
 import { useProjectStore } from "../state/projectStore";
 import ClipForm, { CANVAS_ID } from "./arrange/ClipForm";
-import ClipList from "./arrange/ClipList";
+import ShowBar, { clipLabel } from "./arrange/ClipList";
 import {
   addClip,
   assetAspect,
@@ -256,7 +256,7 @@ export default function ArrangePage() {
           hint: "Add a clip first.",
         }}
       />
-      <div className={styles.page}>
+      <div className={styles.page} data-testid="arrange-page">
         <div className={styles.library}>
           <MediaLibrary
             projectId={project.id}
@@ -266,24 +266,13 @@ export default function ArrangePage() {
           />
         </div>
         <div className={styles.centre}>
-          <ClipList
-            project={project}
-            selectedId={selectedId}
-            onSelect={(id) => {
-              setDraft(null);
-              setMessage(null);
-              setSelectedId(id);
-            }}
-            onAdd={startDraft}
-            onDuration={(ms) =>
-              update((p) => {
-                p.timeline.duration_ms = ms;
-              })
-            }
-            onShowAudio={useAudio}
-            onFindBeats={() => void findBeats()}
-            beats={beats}
-          />
+          <h2 className={styles.inspectorTitle}>
+            {formClip
+              ? draft
+                ? "New clip"
+                : `Clip: ${clipLabel(project, formClip)}`
+              : "Select a clip on the timeline, or press Add clip."}
+          </h2>
           {formClip ? (
             <ClipForm
               clip={formClip}
@@ -313,6 +302,18 @@ export default function ArrangePage() {
           <PreviewPane project={project} transport={transport} />
         </div>
         <div className={styles.strip}>
+          <ShowBar
+            project={project}
+            onAdd={startDraft}
+            onDuration={(ms) =>
+              update((p) => {
+                p.timeline.duration_ms = ms;
+              })
+            }
+            onShowAudio={useAudio}
+            onFindBeats={() => void findBeats()}
+            beats={beats}
+          />
           <Timeline
             project={project}
             transport={transport}

@@ -1,7 +1,9 @@
 /*
- * Preview and timeline first: they are what you look at and work in. The clip list and the
- * clip settings sit in a column on the right, spanning both rows so a long form never pushes
- * the timeline down. Media is a narrow column on the left.
+ * Preview and timeline first: they are what you look at and work in. The clip inspector sits in
+ * a column on the right, spanning both rows; the compact one-row Show bar rides just above the
+ * timeline in the main column (it must stay one row: it cannot afford the height in a 700 px
+ * tall laptop viewport, where the preview stage sets the row). Media is a narrow column on the
+ * left.
  */
 .page {
   display: grid;
@@ -11,7 +13,9 @@
   grid-template-areas:
     "library preview centre"
     "strip strip centre";
-  gap: 16px;
+  /* 8 px row gap (T-215): the one-row Show bar plus the timeline must fit above the fold in
+     the 700 px tall laptop viewport; 16 px rows were 8 px too tall there. Column gap is 16. */
+  gap: 8px 16px;
   align-items: start;
 }
 .library {
@@ -31,6 +35,10 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+.inspectorTitle {
+  margin: 0;
+  font-size: 15px;
+}
 .preview {
   grid-area: preview;
   min-width: 0;
@@ -38,6 +46,9 @@
 .strip {
   grid-area: strip;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 @media (max-width: 1100px) {

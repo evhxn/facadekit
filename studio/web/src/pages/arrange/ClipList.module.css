@@ -1,50 +1,58 @@
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-.settings {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.settings label {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 13px;
-}
+/* The compact "Show" bar (T-215): one row between the preview and the timeline. */
 .bar {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  gap: 4px 8px;
+  min-width: 0;
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 .bar h3 {
   margin: 0;
+  font-size: 14px;
 }
-.hint {
+/* Inline labels on purpose: the bar must stay one row in the 1024 x 700 laptop walkthrough
+   viewport, where the preview stage (at its T-214 minimum) sets the row 1 height and the
+   timeline must still fit above the fold. Measured: with row labels the content is ~650 px
+   wide against a 654 px column at 1024, so everything else stays at its normal size. */
+.bar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+/* The default number input is ~180 px wide and by itself overflows the bar's column on a
+   laptop: size it to a seconds value ("1234.5"). */
+.bar input[type="number"] {
+  width: 7ch;
+  min-width: 0;
+}
+/* A long song name must not push the other controls onto a second row on a laptop. */
+.bar select {
+  max-width: 180px;
+  min-width: 0;
+}
+/* The "pick a song first" hint takes no layout space (a visible line would add a row and
+   push the timeline below the fold in both walkthrough viewports): it is screen-reader
+   text for the disabled Find beats button, which also carries a title tooltip for sighted
+   users. */
+.srHint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A beat-detection error may take a second row; it must stay visible. */
+.error {
+  flex-basis: 100%;
   margin: 0;
-  color: var(--muted);
+  color: var(--danger);
   font-size: 13px;
-}
-.table {
-  display: block;
-  overflow-x: auto;
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.table th,
-.table td {
-  text-align: left;
-  padding: 4px 6px;
-  border-bottom: 1px solid #8883;
-}
-.table tbody tr {
-  cursor: pointer;
-}
-.selected {
-  background: var(--surface-2);
-  box-shadow: inset 3px 0 0 var(--accent);
 }

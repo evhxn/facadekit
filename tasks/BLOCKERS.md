@@ -4,6 +4,53 @@ None open.
 
 ## Known differences (accepted, not blockers)
 
+### T-215: the "pick a song first" hint is a tooltip + screen-reader text, not a visible <p> (recorded 2026-12-02)
+
+The old bar showed the hint as a visible line. That line is a second row of the bar: it
+pushed the timeline far enough down that the timeline zoom group fell below the fold in
+both walkthrough viewports (measured: desktop 725.6 > 720, laptop 712 > 700). The hint is
+now a `title` tooltip on the disabled Find beats button plus a visually hidden span
+connected by `aria-describedby`, so screen readers still hear it and the DOM still contains
+the text (the ClipList test asserts on it). The message itself is unchanged.
+
+### T-215: the one-row Show bar squeezes the vertical budget; measured fits (recorded 2026-12-02)
+
+The bar must be a single row: the preview row is 306 px on the 1024 x 700 laptop (the stage
+at its T-214 240 px minimum), so the bar plus the timeline must fit in the remaining 378 px.
+Measured in the walkthrough after the fit: laptop zoom-group bottom 682 of 700 (18 px
+margin), desktop 671 of 720 (49 px), page not scrolled.
+
+What it took, all measured:
+
+- The bar's number input is `width: 7ch`. An unstyled number input is ~180 px wide and by
+  itself overflows the bar's 654 px column at 1024, wrapping the bar to two rows (+48 px of
+  height, which put the zoom group 6 px below the fold). One row: 580 px of content + gaps
+  + padding = 646 px against 654 px (8 px to spare).
+- Bar gap 12 → 8 px, bar vertical padding 8 → 4 px, strip gap 8 → 4 px, Arrange grid row gap
+  16 → 8 px (column gap stays 16) — about 20 px of chrome the ticket's bar consumes.
+- The audio select is capped at 180 px so a long song name cannot add a second row.
+
+Related harness quirk (the reason "it passed" is not acceptable here): the in-view check
+measures the zoom group after `a11yProblems()` presses Tab four times, which can scroll the
+page; an element that is 6 px below the fold "passes" when that scroll happens to carry it
+into view. The check is one-sided, so the layout must truly fit at scroll 0 — it does now.
+
+### T-215: Enter selects first, second Enter opens (recorded 2026-12-02)
+
+Contract change, per spec 1: the old clip table opened the clip form on the first Enter.
+Now Enter (and Space) on an unselected timeline clip selects it, and Enter on the selected
+clip opens it — the same split as click / double-click. Because the inspector follows the
+single selection, both steps observationally end with the form shown; the test asserts the
+intermediate selected state (selection count) between the two presses.
+
+### T-215: inactive tabs unmount, so uncommitted seconds-field text is lost on tab switch (recorded 2026-12-02)
+
+Clip/Look/Timing panels unmount when inactive (the ticket: only the active tab renders).
+`SecondsInput` keeps local text state that is only written to the clip while the value is a
+valid number; text typed but not yet valid (empty, or below the field's minimum) is dropped
+when the panel unmounts, and the field re-initialises from the last committed value on
+return. Committed values of course persist, since they live on the clip.
+
 ### T-217: refreshing the projector window while the show is paused renders from t=0 (recorded 2026-12-01)
 
 The hello re-assert re-sends the `compositor` message, but `transport` is deliberately

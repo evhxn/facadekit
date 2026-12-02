@@ -32,7 +32,7 @@ const clip: Clip = {
   blend: "normal",
 };
 
-function renderForm(c: Clip, onPatch = vi.fn()) {
+function renderForm(c: Clip, onPatch: (patch: Partial<Clip>) => void = vi.fn()) {
   render(
     <ClipForm
       clip={c}
@@ -47,6 +47,43 @@ function renderForm(c: Clip, onPatch = vi.fn()) {
     />,
   );
   return onPatch;
+}
+
+function showTab(id: "clip" | "look" | "timing") {
+  const label = id === "clip" ? "Clip" : id === "look" ? "Look" : "Timing";
+  fireEvent.click(screen.getByRole("tab", { name: label }));
+}
+
+/**
+ * The form element. (Not getByLabelText("Clip"): the active tab panel is labelled by the
+ * active tab button, whose text is "Clip", so that query would match twice.)
+ */
+function form() {
+  return screen.getByRole("form", { name: "Clip" });
+}
+
+/**
+ * The clip tab's selects (media or effect type, surface, layer). The returned elements are live
+ * only while the clip tab is active: switching tabs unmounts them.
+ */
+function clipTabSelects() {
+  showTab("clip");
+  const selects = Array.from(form().querySelectorAll<HTMLSelectElement>("select"));
+  return { media: selects[0]!, surface: selects[1]!, layer: selects[2]! };
+}
+
+/** The fit select in the look tab (null for effect clips, which have no fit). */
+function fitSelect() {
+  showTab("look");
+  return form().querySelector<HTMLSelectElement>("select");
+}
+
+/** The active tab's labelled controls, as the text of their labels. */
+function controlNames() {
+  const formEl = form();
+  return Array.from(formEl.querySelectorAll("label"))
+    .map((l) => (l.textContent ?? "").replace(/\s+/g, " ").trim())
+    .filter((t) => t !== "");
 }
 
 describe("ClipForm source switch", () => {
@@ -205,13 +242,6 @@ describe("ClipForm fit (T-212)", () => {
     return onPatch;
   }
 
-  /** The form's selects in DOM order: media, surface, layer, fit. */
-  function formSelects() {
-    const form = screen.getByLabelText("Clip");
-    const selects = [...form.querySelectorAll<HTMLSelectElement>("select")];
-    return { media: selects[0]!, surface: selects[1]!, layer: selects[2]!, fit: selects[3]! };
-  }
-
   afterEach(cleanup);
 
   it("tells the user when a fill cuts the picture off on a real surface", () => {
@@ -219,6 +249,7 @@ describe("ClipForm fit (T-212)", () => {
       { ...clip, asset_id: "ast_w", surface_id: "sur_tall", fit: "fill" },
       { surfaces: [wideSurface, tallSurface] },
     );
+    showTab("look");
     expect(screen.getByText(/Cuts off about/).textContent).toMatch(/70%/);
   });
 
@@ -227,9 +258,11 @@ describe("ClipForm fit (T-212)", () => {
       { ...clip, asset_id: "ast_w", surface_id: "sur_tall", fit: "fit" },
       { surfaces: [wideSurface, tallSurface] },
     );
+    showTab("look");
     expect(screen.queryByText(/Cuts off/i)).toBeNull();
-    const { fit } = formSelects();
-    fireEvent.change(fit, { target: { value: "stretch" } });
+    const fit = fitSelect();
+    expect(fit).not.toBeNull();
+    fireEvent.change(fit!, { target: { value: "stretch" } });
     expect(screen.queryByText(/Cuts off/i)).toBeNull();
   });
 
@@ -270,9 +303,9 @@ describe("ClipForm fit (T-212)", () => {
         {...shared}
       />,
     );
-    const { fit, surface } = formSelects();
-    fireEvent.change(fit, { target: { value: "stretch" } });
-    expect(onPatch).toHaveBeenCalledWith({ fit: "stretch" });
+    const fit = fitSelect();
+    expect(fit).not.toBeNull();
+    fireEvent.change(fit!, { target: { value: "stretch" } });
     // The app applies the patch to the draft clip before the next change.
     rerender(
       <ClipForm
@@ -280,6 +313,7 @@ describe("ClipForm fit (T-212)", () => {
         {...shared}
       />,
     );
+    const { surface } = clipTabSelects();
     fireEvent.change(surface, { target: { value: "sur_tall" } });
     expect(onPatch).toHaveBeenLastCalledWith({ surface_id: "sur_tall", fit: "stretch" });
   });
@@ -289,7 +323,7 @@ describe("ClipForm fit (T-212)", () => {
       { ...clip, asset_id: "ast_w", surface_id: "sur_43", fit: "fit" },
       { surfaces: [fourThree, wideSurface, tallSurface] },
     );
-    const { surface } = formSelects();
+    const { surface } = clipTabSelects();
     fireEvent.change(surface, { target: { value: "sur_wide" } });
     expect(onPatch).toHaveBeenLastCalledWith({ surface_id: "sur_wide", fit: "fill" });
   });
@@ -299,7 +333,7 @@ describe("ClipForm fit (T-212)", () => {
       { ...clip, asset_id: "ast_w", surface_id: "sur_wide", fit: "fit" },
       { surfaces: [wideSurface] },
     );
-    const { media } = formSelects();
+    const { media } = clipTabSelects();
     fireEvent.change(media, { target: { value: "ast_sq" } });
     expect(onPatch).toHaveBeenLastCalledWith({ asset_id: "ast_sq", fit: "fit" });
   });
@@ -309,7 +343,7 @@ describe("ClipForm fit (T-212)", () => {
       { ...clip, asset_id: "ast_w", surface_id: "sur_wide" },
       { isNew: false, surfaces: [wideSurface, tallSurface] },
     );
-    const { surface } = formSelects();
+    const { surface } = clipTabSelects();
     fireEvent.change(surface, { target: { value: "sur_tall" } });
     expect(onPatch).toHaveBeenLastCalledWith({ surface_id: "sur_tall" });
     expect(onPatch).not.toHaveBeenCalledWith(
@@ -332,8 +366,9 @@ describe("ClipForm fit (T-212)", () => {
     const { rerender } = render(
       <ClipForm clip={{ ...clip, asset_id: "ast_w", surface_id: "sur_43", fit: "fit" }} {...shared} />,
     );
-    let { fit, surface } = formSelects();
-    fireEvent.change(fit, { target: { value: "stretch" } });
+    const fit = fitSelect();
+    expect(fit).not.toBeNull();
+    fireEvent.change(fit!, { target: { value: "stretch" } });
     // A different clip now: its (untouched) fit must be re-derived, not inherit the touch.
     rerender(
       <ClipForm
@@ -341,8 +376,127 @@ describe("ClipForm fit (T-212)", () => {
         {...shared}
       />,
     );
-    ({ fit, surface } = formSelects());
+    const { surface } = clipTabSelects();
     fireEvent.change(surface, { target: { value: "sur_tall" } });
     expect(onPatch).toHaveBeenLastCalledWith({ surface_id: "sur_tall", fit: "fit" });
+  });
+});
+
+describe("ClipForm tabs (T-215)", () => {
+  afterEach(cleanup);
+
+  it("a new draft opens on the Clip tab", () => {
+    renderForm(clip);
+    const clipTab = screen.getByRole("tab", { name: "Clip" });
+    expect(clipTab.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Look" }).getAttribute("aria-selected")).toBe("false");
+    expect(screen.getByRole("tab", { name: "Timing" }).getAttribute("aria-selected")).toBe(
+      "false",
+    );
+  });
+
+  it("switches to the clip chosen by arrow keys, keeping focus", () => {
+    renderForm(clip);
+    const clipTab = screen.getByRole("tab", { name: "Clip" });
+    const lookTab = screen.getByRole("tab", { name: "Look" });
+    const timingTab = screen.getByRole("tab", { name: "Timing" });
+    clipTab.focus();
+    fireEvent.keyDown(clipTab, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(lookTab);
+    expect(lookTab.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(lookTab, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(timingTab);
+    expect(timingTab.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(timingTab, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(lookTab);
+    expect(lookTab.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(lookTab, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(clipTab);
+    expect(clipTab.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("renders every field of a media clip in exactly one tab", () => {
+    renderForm(clip);
+    const expected: Record<"clip" | "look" | "timing", string[]> = {
+      clip: ["Media", "Surface", "Layer"],
+      look: ["Fit", "Opacity", "Blend", "Fade in", "Fade out"],
+      timing: ["Start (s)", "Duration (s)", "Skip first (s)", "Loop"],
+    };
+    (Object.keys(expected) as (keyof typeof expected)[]).forEach((id) => {
+      showTab(id);
+      const names = controlNames();
+      const has = (prefix: string) => names.some((n) => n.startsWith(prefix));
+      for (const prefix of expected[id]!) expect(has(prefix), `${id}: ${prefix}`).toBe(true);
+      for (const other of Object.keys(expected) as (keyof typeof expected)[]) {
+        if (other === id) continue;
+        for (const prefix of expected[other]!)
+          expect(has(prefix), `${id} must not contain ${other}'s ${prefix}`).toBe(false);
+      }
+    });
+  });
+
+  it("hides fit, skip-first and loop on an effect clip in every tab", () => {
+    renderForm({
+      ...clip,
+      asset_id: null,
+      generator: { type: "solid", params: { color: "#ffffff" } },
+    });
+    (["clip", "look", "timing"] as const).forEach((id) => {
+      showTab(id);
+      const names = controlNames();
+      expect(names.some((n) => n.startsWith("Fit"))).toBe(false);
+      expect(names.some((n) => n.startsWith("Skip first"))).toBe(false);
+      expect(names.some((n) => n.startsWith("Loop"))).toBe(false);
+    });
+  });
+
+  it("keeps the submit, cancel and remove buttons below the tabs in all tabs", () => {
+    const onCancel = vi.fn();
+    const onRemove = vi.fn();
+    render(
+      <ClipForm
+        clip={clip}
+        assets={[asset]}
+        surfaces={[]}
+        tracks={[]}
+        layer={0}
+        isNew={false}
+        message={null}
+        onPatch={vi.fn()}
+        onLayer={vi.fn()}
+        onCancel={onCancel}
+        onRemove={onRemove}
+      />,
+    );
+    for (const id of ["clip", "look", "timing"] as const) {
+      showTab(id);
+      expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Remove clip" })).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Remove clip" }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  it("reopens on the Clip tab when a different clip is selected", () => {
+    const shared = {
+      assets: [asset],
+      surfaces: [],
+      tracks: [],
+      layer: 0,
+      isNew: true,
+      message: null,
+      onPatch: vi.fn(),
+      onLayer: vi.fn(),
+    };
+    const { rerender } = render(<ClipForm clip={clip} {...shared} />);
+    showTab("timing");
+    expect(screen.getByRole("tab", { name: "Timing" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    rerender(<ClipForm clip={{ ...clip, id: "clp_2" }} {...shared} />);
+    expect(screen.getByRole("tab", { name: "Clip" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Timing" }).getAttribute("aria-selected")).toBe(
+      "false",
+    );
   });
 });

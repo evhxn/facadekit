@@ -128,6 +128,8 @@ describe("ArrangePage", () => {
   it("stores seconds as integer milliseconds", () => {
     renderPage();
     fireEvent.click(screen.getByText("Add clip"));
+    // The duration field lives in the inspector's Timing tab (T-215).
+    fireEvent.click(screen.getByRole("tab", { name: "Timing" }));
     fireEvent.change(screen.getByLabelText("Duration (s)"), { target: { value: "12.5" } });
     fireEvent.click(screen.getByText("Add to timeline"));
     expect(project().timeline.tracks[0]!.clips[0]!.duration_ms).toBe(12500);
@@ -180,7 +182,7 @@ describe("ArrangePage", () => {
     expect(clips()).toHaveLength(1);
   });
 
-  it("a timeline clip is reachable by keyboard: Enter opens it, Delete removes it", () => {
+  it("a timeline clip is reachable by keyboard: Enter selects, Enter again opens, Delete removes it", () => {
     useToasts.setState({ toasts: [] });
     renderPage();
     fireEvent.click(screen.getByText("Add clip"));
@@ -188,12 +190,79 @@ describe("ArrangePage", () => {
     fireEvent.click(screen.getByText("Close"));
     const bar = screen.getByRole("button", { name: "Clip clip.mp4" });
     expect(bar.tabIndex).toBe(0);
+    expect(bar.getAttribute("aria-pressed")).toBe("false");
+    // Enter on an unselected clip selects it; the inspector follows the selection.
+    fireEvent.keyDown(bar, { key: "Enter" });
+    expect(bar.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("form", { name: "Clip" })).toBeTruthy();
+    // Enter on the already selected clip opens it (the double-click path).
     fireEvent.keyDown(bar, { key: "Enter" });
     expect(screen.getByRole("form", { name: "Clip" })).toBeTruthy();
     fireEvent.click(screen.getByText("Close"));
     fireEvent.keyDown(screen.getByRole("button", { name: "Clip clip.mp4" }), { key: "Delete" });
     expect(clips()).toHaveLength(0);
     expect(useToasts.getState().toasts.some((x) => x.message === "Clip removed.")).toBe(true);
+  });
+
+  it("arrow keys move the timeline focus between clips on a layer, and Enter picks the new focus", () => {
+    useProjectStore.setState({
+      project: {
+        ...baseProject(),
+        timeline: {
+          duration_ms: 60000,
+          audio_asset_id: null,
+          tracks: [
+            {
+              id: "trk_1",
+              name: "Layer 1",
+              clips: [
+                {
+                  id: "clp_a",
+                  asset_id: "ast_v",
+                  generator: null,
+                  surface_id: "canvas",
+                  start_ms: 0,
+                  duration_ms: 5000,
+                  in_offset_ms: 0,
+                  loop: true,
+                  fit: "fill",
+                  opacity: 1,
+                  fade_in_ms: 0,
+                  fade_out_ms: 0,
+                  blend: "normal",
+                },
+                {
+                  id: "clp_b",
+                  asset_id: "ast_v",
+                  generator: null,
+                  surface_id: "canvas",
+                  start_ms: 10000,
+                  duration_ms: 5000,
+                  in_offset_ms: 0,
+                  loop: true,
+                  fit: "fill",
+                  opacity: 1,
+                  fade_in_ms: 0,
+                  fade_out_ms: 0,
+                  blend: "normal",
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    renderPage();
+    const [first, second] = screen.getAllByRole("button", { name: "Clip clip.mp4" });
+    // Roving tabindex: one Tab stop per layer row, the first clip by start time.
+    expect(first!.tabIndex).toBe(0);
+    expect(second!.tabIndex).toBe(-1);
+    first!.focus();
+    fireEvent.keyDown(first!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(second);
+    fireEvent.keyDown(second!, { key: "Enter" });
+    expect(second!.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("form", { name: "Clip" })).toBeTruthy();
   });
 
   it("the timeline has visible zoom buttons", () => {
@@ -247,7 +316,8 @@ describe("ArrangePage", () => {
     expect(clip.generator?.type).toBe("solid");
     expect(screen.getByRole("button", { name: "Clip Effect: Solid colour" })).toBeTruthy();
     expect(screen.queryByText("Missing file")).toBeNull();
-    expect(screen.getAllByText("Effect: Solid colour")).toHaveLength(2);
+    // The clip table that used to repeat the label is gone (T-215): only the bar shows it.
+    expect(screen.getAllByText("Effect: Solid colour")).toHaveLength(1);
   });
 
   it("adds a user marker at the playhead when M is pressed", () => {

@@ -227,10 +227,24 @@ test("from no project to a finished scan", async ({ page }, info) => {
   await check(page);
   // The timeline is on screen without scrolling at desktop and laptop sizes.
   if (who !== "phone") {
+    // T-215: at 1024 x 700 no column of the Arrange grid is horizontally clipped. The document
+    // check above cannot see a column whose own overflow is clipped, so measure each one.
+    if (who === "laptop") {
+      const clipped = await page.evaluate(() => {
+        const grid = document.querySelector('[data-testid="arrange-page"]');
+        if (!grid) return 1 << 30;
+        return Array.from(grid.children).reduce(
+          (max, el) =>
+            Math.max(max, (el as HTMLElement).scrollWidth - (el as HTMLElement).clientWidth),
+          0,
+        );
+      });
+      expect(clipped).toBeLessThanOrEqual(1);
+    }
     const box = await page.getByRole("group", { name: "Timeline zoom" }).boundingBox();
     expect(box && box.y + box.height).toBeLessThan(page.viewportSize()!.height);
     // T-214: with a clip selected (the clip form is open), the top of the timeline is
-    // inside the viewport at 1280 x 800.
+    // inside the viewport (the desktop runs at 1280 x 720, the laptop at 1024 x 700).
     expect(box && box.y).toBeLessThan(page.viewportSize()!.height);
     await shot(page, who, "11a-arrange-timeline");
   }
