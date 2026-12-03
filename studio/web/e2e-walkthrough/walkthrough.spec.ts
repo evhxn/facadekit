@@ -240,6 +240,11 @@ test("from no project to a finished scan", async ({ page }, info) => {
         );
       });
       expect(clipped).toBeLessThanOrEqual(1);
+      // T-219: the library (Media/Effects tabs) stays beside the preview at 1024 x 700,
+      // not below the timeline: its bottom edge must be above the fold (same one-sided
+      // pattern as the zoom-group check; the layout truly fits, so it passes at scroll 0).
+      const tablist = await page.getByRole("tablist", { name: "Library" }).boundingBox();
+      expect(tablist && tablist.y + tablist.height).toBeLessThan(page.viewportSize()!.height);
     }
     const box = await page.getByRole("group", { name: "Timeline zoom" }).boundingBox();
     expect(box && box.y + box.height).toBeLessThan(page.viewportSize()!.height);
@@ -297,6 +302,15 @@ test("sample project from Projects to a finished render, no hardware", async ({ 
     .click();
   await expect(page.getByLabel("Seed")).toBeVisible();
   await shot(page, who, "21b-sample-effect");
+  await check(page);
+  // The Effects tab (T-216): all 12 tiles with their offscreen-rendered stills.
+  await page.getByRole("tab", { name: "Effects" }).click();
+  const effectTiles = page.getByRole("button", { name: /Add .* effect/ });
+  await expect(effectTiles).toHaveCount(12);
+  // The 12 stills render one at a time into the shared offscreen buffer; wait for the
+  // last tile's picture before photographing.
+  await expect(effectTiles.last().locator("img")).toHaveAttribute("src", /^data:/);
+  await shot(page, who, "21c-sample-effects");
   await check(page);
 
   await page.getByRole("link", { name: "Publish →" }).click();

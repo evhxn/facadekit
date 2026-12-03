@@ -27,6 +27,11 @@ export default function PlayerBar({ transport, durationMs, projectId, revision }
 
   return (
     <div className={styles.bar}>
+      {/* T-219: the controls are a nowrap row (the scrubber yields space, the row never
+          wraps) so the bar's height is always one row, whatever the column width; a
+          wrapping bar would grow the preview column and push the timeline below the fold.
+          The mirror note rides on its own line below the row. */}
+      <div className={styles.row}>
       <button
         type="button"
         className={`primary ${styles.play}`}
@@ -59,6 +64,7 @@ export default function PlayerBar({ transport, durationMs, projectId, revision }
       <span className={styles.time} aria-label="Time">
         {formatDuration(t)} / {formatDuration(durationMs)}
       </span>
+      </div>
       {note ? (
         <p role="alert" className={styles.note}>
           {note}

@@ -4,6 +4,23 @@ None open.
 
 ## Known differences (accepted, not blockers)
 
+### T-219: the 3-column layout holds only for 996–1100 px wide, one column below (recorded 2026-12-02)
+
+The ticket assumed the preview column could shrink freely, but the transport bar sets a
+hard floor. Measured at 1024 x 700: the preview column is W - 524 (160 + 16 + 16 + 300
+of grid math minus the page's 16 px padding each side) = 500 px; the bar's controls
+(play 7rem min, "Back to start", the scrubber, the time readout, gaps) need ~500 px
+to stay one row, and the scrubber's 12rem flex-basis made the wrapping row drop to
+2–3 rows (measured 92–185 px tall), growing the preview column to 433.5 px and putting
+the zoom-group bottom at 706 of 700. The fix: the controls render in a
+`flex-wrap: nowrap` row (scrubber `flex: 1 1 8rem; min-width: 4rem`, the failed-mirror
+note moved to a block line below it), so the bar is always one row (52 px); the 3-column
+grid therefore holds for 996–1100 px only, with the one-column stack below 996 (where
+the bar is allowed to wrap again — its controls cannot fit a phone, and the stacked page
+scrolls anyway). After the fix, measured: laptop row 1 = 306 px (the T-216 library cap
+and the preview column tie exactly), zoom-group bottom 672 of 700 (28 px margin, better
+than T-215's 18), page 809 px; the walkthrough passed 8/8 twice, all four viewports.
+
 ### T-216: the library column scrolls internally; the Media list's own 60 vh no longer bounds the column (recorded 2026-12-02)
 
 The left column is now the tab container (Media / Effects, per spec 1), capped at

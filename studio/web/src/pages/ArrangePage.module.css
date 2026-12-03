@@ -76,21 +76,27 @@
   gap: 4px;
 }
 
-@media (max-width: 1100px) {
+/*
+ * T-219: the three-column layout holds from the desktop down to the transport bar's floor.
+ * The old ≤1100px two-area stack put the whole library below the timeline, so on a 700 px
+ * tall laptop adding media or browsing effects meant scrolling past it all. The preview
+ * stage is height-capped (max-height: calc(100vh - 460px)), so a narrower column only
+ * shrinks the letterbox frame: the visible picture is unchanged. The library keeps its
+ * T-216 height cap and scrolling panel (no max-height override in this range).
+ *
+ * The floor: the transport bar must stay one row, and its controls (play 7.5rem min,
+ * "Back to start", the scrubber, the time readout) need ~503 px of the preview column.
+ * Column = W - 492 here, so 3 columns hold for 996..1100 px windows; below 996 the bar
+ * cannot fit one row in the narrower column (and the two-column layout of the old ≤1100
+ * range is worse: it drops the library again), so the page stacks to one column.
+ */
+@media (max-width: 1100px) and (min-width: 996px) {
   .page {
-    grid-template-columns: minmax(0, 1fr) 320px;
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas:
-      "preview centre"
-      "strip centre"
-      "library centre";
-  }
-  .library {
-    max-height: none;
+    grid-template-columns: 160px minmax(0, 1fr) 300px;
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 995px) {
   .page {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
@@ -99,5 +105,10 @@
       "strip"
       "centre"
       "library";
+  }
+  /* One long column: the library sits at the end of the page and grows with its content
+     (same as the old 900 px behaviour; the breakpoint moved with the bar-floor logic). */
+  .library {
+    max-height: none;
   }
 }
