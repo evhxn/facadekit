@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Asset, Project } from "../api/types";
 import { useToasts } from "../components/toast";
 import { useProjectStore } from "../state/projectStore";
+import { EFFECT_DRAG_TYPE } from "./arrange/MediaLibrary";
 import ArrangePage from "./ArrangePage";
 
 const mocks = vi.hoisted(() => ({
@@ -381,5 +382,40 @@ describe("ArrangePage", () => {
         screen.getByText("Beat detection is not installed. See the docs to add it."),
       ).toBeTruthy(),
     );
+  });
+
+  it("drops an effect from the library on the timeline to create a generator clip", () => {
+    renderPage();
+    const content = screen.getByTestId("timeline-content");
+    // jsdom has no DragEvent with coordinates: a MouseEvent plus a dataTransfer.
+    const drop = new MouseEvent("drop", { bubbles: true, clientX: 100, clientY: 0 });
+    Object.defineProperty(drop, "dataTransfer", {
+      value: {
+        types: [EFFECT_DRAG_TYPE],
+        getData: (t: string) => (t === EFFECT_DRAG_TYPE ? "plasma" : ""),
+      },
+    });
+    fireEvent(content, drop);
+    const clips = project().timeline.tracks[0]!.clips;
+    expect(clips).toHaveLength(1);
+    expect(clips[0]).toMatchObject({
+      asset_id: null,
+      generator: { type: "plasma" },
+      start_ms: 2000, // 100 px at the default 50 px/s
+      duration_ms: 60000, // the show length, since it is set
+      surface_id: "canvas",
+    });
+  });
+
+  it("opens a draft of the chosen generator from the Effects tab, which can be added", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("tab", { name: "Effects" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Plasma waves effect" }));
+    expect(screen.getByRole("form", { name: "Clip" })).toBeTruthy();
+    fireEvent.click(screen.getByText("Add to timeline"));
+    const clip = project().timeline.tracks[0]!.clips[0]!;
+    expect(clip.asset_id).toBeNull();
+    expect(clip.generator?.type).toBe("plasma");
+    expect(clip.duration_ms).toBe(60000);
   });
 });

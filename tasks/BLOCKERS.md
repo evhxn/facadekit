@@ -4,6 +4,36 @@ None open.
 
 ## Known differences (accepted, not blockers)
 
+### T-216: the library column scrolls internally; the Media list's own 60 vh no longer bounds the column (recorded 2026-12-02)
+
+The left column is now the tab container (Media / Effects, per spec 1), capped at
+`min(60vh, calc(100vh - 394px))`, with the active tab's panel scrolling inside it
+(`flex: 1 1 auto; min-height: 0; overflow: auto`). The 394 px is T-214's 460 px chrome
+budget minus the 66 px stage chrome, so the cap equals the T-215 preview-row height and
+the preview still drives row 1:
+
+- Laptop 1024 x 700: cap = min(420, 306) = 306 px, exactly the T-215 preview row (240
+  px stage minimum + 66 px chrome). Row 1 is unchanged; the tab bar row consumes budget
+  *inside* the column, not from the page. The timeline keeps the T-215 fit (zoom-group
+  bottom 682 of 700 laptop, 671 of 720 desktop).
+- Desktop 1280 x 720: cap = min(432, 326) = 326 px < the 363 px preview row; the preview
+  drives it, unchanged.
+- The Media library's own 60 vh cap is now redundant but harmless (it is nested inside
+  the scrolling panel).
+
+Deliberate layout change: a long media list can no longer make the page taller. The
+library column stays preview-sized and the list scrolls inside the panel. The phone
+walkthrough viewport has no vertical-fit assertion (only the no-sideways-scroll and a11y
+checks), which passed.
+
+### T-216: the milestone walkthrough ran although the ticket's acceptance does not include it (recorded 2026-12-02)
+
+The ticket's acceptance is lint/typecheck/test only, but the v1.2 plan requires the
+walkthrough green and this ticket closes the plan, so it ran after the build: 8/8 both
+times (dark, light, laptop, phone; ~4 min each). The risks it covers: the new tab bar
+row (row 1 unchanged, see the layout entry above) and the a11y Tab x 4 flow, whose first
+stops are now the library tabs — visible, so the check passes as before.
+
 ### T-215: the "pick a song first" hint is a tooltip + screen-reader text, not a visible <p> (recorded 2026-12-02)
 
 The old bar showed the hint as a visible line. That line is a second row of the bar: it

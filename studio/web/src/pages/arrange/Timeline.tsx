@@ -6,9 +6,19 @@ import { useProjectStore } from "../../state/projectStore";
 import { CANVAS_ID } from "./ClipForm";
 import { clipLabel } from "./ClipList";
 import { alternateSurfaces, splitClipOnBeats } from "./beatOps";
-import { addClip, duplicateClips, findClip, moveClips, removeClip, trimClip } from "./clipOps";
+import {
+  addClip,
+  defaultFit,
+  duplicateClips,
+  findClip,
+  moveClips,
+  removeClip,
+  surfaceAspect,
+  trimClip,
+} from "./clipOps";
 import Markers, { BeatMenu } from "./Markers";
-import { ASSET_DRAG_TYPE } from "./MediaLibrary";
+import { ASSET_DRAG_TYPE, EFFECT_DRAG_TYPE } from "./MediaLibrary";
+import { defaultGenerator, GENERATOR_TYPES, type GeneratorType } from "../../gl/generators";
 import Waveform, { WAVE_H } from "./Waveform";
 import { MAX_PX_PER_SEC, MIN_PX_PER_SEC, msToX, rulerTicks, snap, xToMs } from "./timelineMath";
 import { useTransportTime, type Transport } from "./transport";
@@ -20,6 +30,7 @@ const RULER_H = 22;
 const SNAP_PX = 8;
 const DEFAULT_PX_PER_SEC = 50;
 const DEFAULT_IMAGE_MS = 5000;
+const DEFAULT_EFFECT_MS = 5000;
 const DRAG_THRESHOLD_PX = 3;
 
 interface Ghost {
@@ -508,29 +519,56 @@ export default function Timeline({
 
   function onDrop(e: React.DragEvent<HTMLDivElement>) {
     const assetId = e.dataTransfer.getData(ASSET_DRAG_TYPE);
-    if (!assetId) return;
+    const effectType = e.dataTransfer.getData(EFFECT_DRAG_TYPE) as GeneratorType;
+    if (!assetId && !effectType) return;
     e.preventDefault();
     const p = projectRef.current;
-    const asset = p.assets.find((a) => a.id === assetId);
-    if (!asset || asset.kind === "audio") return;
     const { x, y } = local(e);
     const row = rowAt(y);
-    const clip: Clip = {
-      id: newId("clp"),
-      asset_id: asset.id,
-      generator: null,
-      surface_id: p.surfaces[0]?.id ?? CANVAS_ID,
-      start_ms: Math.max(0, Math.round(xToMs(x, ppmRef.current))),
-      duration_ms:
-        asset.duration_ms && asset.duration_ms > 0 ? asset.duration_ms : DEFAULT_IMAGE_MS,
-      in_offset_ms: 0,
-      loop: true,
-      fit: "fill",
-      opacity: 1,
-      fade_in_ms: 0,
-      fade_out_ms: 0,
-      blend: "normal",
-    };
+    let clip: Clip | null = null;
+    if (assetId) {
+      const asset = p.assets.find((a) => a.id === assetId);
+      if (!asset || asset.kind === "audio") return;
+      clip = {
+        id: newId("clp"),
+        asset_id: asset.id,
+        generator: null,
+        surface_id: p.surfaces[0]?.id ?? CANVAS_ID,
+        start_ms: Math.max(0, Math.round(xToMs(x, ppmRef.current))),
+        duration_ms:
+          asset.duration_ms && asset.duration_ms > 0 ? asset.duration_ms : DEFAULT_IMAGE_MS,
+        in_offset_ms: 0,
+        loop: true,
+        fit: "fill",
+        opacity: 1,
+        fade_in_ms: 0,
+        fade_out_ms: 0,
+        blend: "normal",
+      };
+    } else if (GENERATOR_TYPES.includes(effectType)) {
+      // An effect tile from the library (T-216): like the draft form, it covers the first
+      // surface (or the whole frame) for 5 s, or the show length when that is set.
+      const surface = p.surfaces[0] ?? null;
+      clip = {
+        id: newId("clp"),
+        asset_id: null,
+        generator: defaultGenerator(effectType),
+        surface_id: surface?.id ?? CANVAS_ID,
+        start_ms: Math.max(0, Math.round(xToMs(x, ppmRef.current))),
+        duration_ms: p.timeline.duration_ms > 0 ? p.timeline.duration_ms : DEFAULT_EFFECT_MS,
+        in_offset_ms: 0,
+        loop: true,
+        fit: defaultFit(
+          null,
+          surface ? surfaceAspect(surface) : p.projector.width / p.projector.height,
+        ),
+        opacity: 1,
+        fade_in_ms: 0,
+        fade_out_ms: 0,
+        blend: "normal",
+      };
+    }
+    if (!clip) return;
     update((d) => addClip(d, clip, row === 0 ? "new" : nTracks - row));
     onSelect([clip.id]);
   }
@@ -607,12 +645,17 @@ export default function Timeline({
         <div
           ref={contentRef}
           className={styles.content}
+          data-testid="timeline-content"
           style={{ width, height }}
           onPointerDown={onContentPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onDragOver={(e) => {
-            if (e.dataTransfer.types.includes(ASSET_DRAG_TYPE)) e.preventDefault();
+            if (
+              e.dataTransfer.types.includes(ASSET_DRAG_TYPE) ||
+              e.dataTransfer.types.includes(EFFECT_DRAG_TYPE)
+            )
+              e.preventDefault();
           }}
           onDrop={onDrop}
         >

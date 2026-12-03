@@ -21,8 +21,33 @@
 .library {
   grid-area: library;
   min-width: 0;
-  max-height: 60vh;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  /* T-216 added a tab bar above the panels; cap the column at the preview row's height
+     (stage is 100vh-460 at most plus ~66 px of chrome = 100vh-394, with 60vh above that)
+     so row 1 is still set by the preview, not by the library. */
+  max-height: min(60vh, calc(100vh - 394px));
+}
+.libraryTabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+}
+.libraryTabs button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.libraryTabs button[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.libraryPanel {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* The panel scrolls, not the whole column. */
+  overflow: hidden auto;
 }
 .centre {
   grid-area: centre;

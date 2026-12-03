@@ -14,6 +14,8 @@ interface Upload {
 }
 
 export const ASSET_DRAG_TYPE = "application/x-facadekit-asset";
+/** Dragged effect tiles carry the generator type (T-216). */
+export const EFFECT_DRAG_TYPE = "application/x-facadekit-effect";
 
 export function formatDuration(ms: number | null): string {
   if (ms === null) return "";

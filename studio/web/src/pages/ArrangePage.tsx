@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { analyzeAsset, ApiError } from "../api/client";
 import { waitForJob } from "../api/events";
-import { defaultGenerator } from "../gl/generators";
+import { defaultGenerator, GENERATOR_TYPES, type GeneratorType } from "../gl/generators";
 import type { Asset, Clip } from "../api/types";
 import { newId } from "../api/types";
 import EditorHeader from "../components/EditorHeader";
@@ -23,6 +23,7 @@ import {
   surfaceAspect,
   updateClip,
 } from "./arrange/clipOps";
+import EffectsLibrary from "./arrange/EffectsLibrary";
 import MediaLibrary from "./arrange/MediaLibrary";
 import PreviewPane from "./arrange/PreviewPane";
 import Timeline from "./arrange/Timeline";
@@ -51,6 +52,7 @@ export default function ArrangePage() {
   const [message, setMessage] = useState<string | null>(null);
   const [beats, setBeats] = useState({ busy: false, progress: 0, error: null as string | null });
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [libraryTab, setLibraryTab] = useState<"media" | "effects">("media");
 
   const durationRef = useRef(0);
   durationRef.current = project?.timeline.duration_ms ?? 0;
@@ -107,9 +109,18 @@ export default function ArrangePage() {
     });
   }
 
-  function startDraft() {
+  /**
+   * Open the draft form. "Add clip" picks the first imported picture (or a solid effect
+   * when nothing is imported); the Effects library opens a draft of the given generator.
+   */
+  function startDraft(effectType?: GeneratorType) {
     if (!project) return;
+    // A click event or other stray value is not a generator type: treat it as "Add clip".
+    if (effectType !== undefined && !GENERATOR_TYPES.includes(effectType)) {
+      effectType = undefined;
+    }
     const draftSurface = project.surfaces[0] ?? null;
+    const media = effectType === undefined ? firstVisual : null;
     setSelectedId(null);
     setMessage(null);
     setDraft({
@@ -117,17 +128,18 @@ export default function ArrangePage() {
       clip: {
         id: newId("clp"),
         // No media yet: start from a solid effect so a project can be built without imports.
-        asset_id: firstVisual ? firstVisual.id : null,
-        generator: firstVisual ? null : defaultGenerator("solid"),
+        asset_id: media ? media.id : null,
+        generator: media ? null : defaultGenerator(effectType ?? "solid"),
         surface_id: draftSurface?.id ?? CANVAS_ID,
         start_ms: 0,
         duration_ms: project.timeline.duration_ms > 0 ? project.timeline.duration_ms : 5000,
         in_offset_ms: 0,
         loop: true,
         // T-212 (D-2): fill only when the picture and the surface are close in shape, so a new
-        // clip does not arrive pre-zoomed; on the whole frame use the projector's own shape.
+        // clip does not arrive pre-zoomed; a generator has no picture of its own, so on a
+        // surface take the surface's shape, and on the whole frame the projector's own.
         fit: defaultFit(
-          firstVisual ? assetAspect(firstVisual) : null,
+          media ? assetAspect(media) : null,
           draftSurface
             ? surfaceAspect(draftSurface)
             : project.projector.width / project.projector.height,
@@ -258,12 +270,50 @@ export default function ArrangePage() {
       />
       <div className={styles.page} data-testid="arrange-page">
         <div className={styles.library}>
-          <MediaLibrary
-            projectId={project.id}
-            assets={project.assets}
-            audioAssetId={project.timeline.audio_asset_id}
-            onUseAsAudio={useAudio}
-          />
+          {/* T-216: the 12 built-in effects are browsable (with live preview) next to Media. */}
+          <div role="tablist" aria-label="Library" className={styles.libraryTabs}>
+            <button
+              type="button"
+              role="tab"
+              id="library-tab-media"
+              aria-selected={libraryTab === "media"}
+              aria-controls="library-panel"
+              tabIndex={libraryTab === "media" ? 0 : -1}
+              onClick={() => setLibraryTab("media")}
+            >
+              Media
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="library-tab-effects"
+              aria-selected={libraryTab === "effects"}
+              aria-controls="library-panel"
+              tabIndex={libraryTab === "effects" ? 0 : -1}
+              onClick={() => setLibraryTab("effects")}
+            >
+              Effects
+            </button>
+          </div>
+          <div
+            role="tabpanel"
+            id="library-panel"
+            aria-labelledby={
+              libraryTab === "media" ? "library-tab-media" : "library-tab-effects"
+            }
+            className={styles.libraryPanel}
+          >
+            {libraryTab === "media" ? (
+              <MediaLibrary
+                projectId={project.id}
+                assets={project.assets}
+                audioAssetId={project.timeline.audio_asset_id}
+                onUseAsAudio={useAudio}
+              />
+            ) : (
+              <EffectsLibrary onAdd={startDraft} />
+            )}
+          </div>
         </div>
         <div className={styles.centre}>
           <h2 className={styles.inspectorTitle}>
@@ -304,7 +354,7 @@ export default function ArrangePage() {
         <div className={styles.strip}>
           <ShowBar
             project={project}
-            onAdd={startDraft}
+            onAdd={() => startDraft()}
             onDuration={(ms) =>
               update((p) => {
                 p.timeline.duration_ms = ms;

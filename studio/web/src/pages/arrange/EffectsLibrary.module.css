@@ -1,0 +1,56 @@
+/* The Effects tab of the library column (T-216): tiles of the 12 built-in effects. */
+.library {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  text-align: left;
+  min-width: 0;
+}
+.thumbBox {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #0003;
+  border-radius: 6px;
+  overflow: hidden;
+}
+/* The cached still; the animation canvas overlays it and is hidden when idle. */
+.still {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.animFrame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+.animOn {
+  visibility: visible;
+}
+.name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The existing flash-warning wording (strobe at its default rate). */
+.caption {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--danger);
+}
