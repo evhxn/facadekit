@@ -191,6 +191,50 @@ describe("PreviewPane exact still (T-211)", () => {
   });
 });
 
+describe("PreviewPane empty-frame hint (T-220)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("an empty project, paused, says to add a clip (aria-hidden)", () => {
+    const project = makeProject([]);
+    const transport = new Transport({ duration: () => project.timeline.duration_ms });
+    render(<PreviewPane project={project} transport={transport} />);
+    const hint = screen.getByText("Add a clip to preview it here.");
+    expect(hint.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("a clip covering t shows no hint", () => {
+    const project = makeProject([clip("a", 0, 10000)]);
+    const transport = new Transport({ duration: () => project.timeline.duration_ms });
+    render(<PreviewPane project={project} transport={transport} />);
+    expect(screen.queryByText(/Nothing plays/)).toBeNull();
+    expect(screen.queryByText(/Add a clip/)).toBeNull();
+  });
+
+  it("a clip that starts later names the quiet moment with the transport's time format", () => {
+    const project = makeProject([clip("a", 5000, 1000)]);
+    const transport = new Transport({ duration: () => project.timeline.duration_ms });
+    render(<PreviewPane project={project} transport={transport} />);
+    expect(screen.getByText("Nothing plays at 0:00.0.")).toBeTruthy();
+  });
+
+  it("never shows while playing, even on an empty timeline", () => {
+    const project = makeProject([]);
+    const transport = new Transport({ duration: () => project.timeline.duration_ms });
+    transport.play();
+    render(<PreviewPane project={project} transport={transport} />);
+    expect(screen.queryByText(/Nothing plays/)).toBeNull();
+    expect(screen.queryByText(/Add a clip/)).toBeNull();
+  });
+});
+
 /** Advance fake timers inside an act() so microtasks (saveNow) flush. */
 function actAsync(fn: () => void): Promise<void> {
   return act(async () => {

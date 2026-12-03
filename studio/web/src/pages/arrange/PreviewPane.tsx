@@ -3,6 +3,7 @@ import { assetUrl, frameUrl } from "../../api/client";
 import type { Project } from "../../api/types";
 import { PreviewCompositor } from "../../gl/compositor";
 import { useProjectStore } from "../../state/projectStore";
+import { formatDuration } from "./MediaLibrary";
 import PlayerBar from "./PlayerBar";
 import { useTransportTime, type Transport } from "./transport";
 import styles from "./PreviewPane.module.css";
@@ -165,6 +166,11 @@ export default function PreviewPane({
 
   // Whether the picture shows anything at the current time (a still would show black otherwise).
   const hasVisibleClip = useMemo(() => anyClipAt(previewProject, Math.round(t)), [previewProject, t]);
+  // Whether the timeline can show anything at all (for the empty-frame hint, T-220).
+  const hasAnyClip = useMemo(
+    () => previewProject.timeline.tracks.some((tr) => tr.clips.length > 0),
+    [previewProject],
+  );
 
   // Exact backend-rendered frame once paused for a moment.
   useEffect(() => {
@@ -246,6 +252,16 @@ export default function PreviewPane({
             }
             onError={() => setExact((e) => (e && !e.loaded ? { ...e, failed: true } : e))}
           />
+        ) : null}
+        {/* T-220 (docs/21 N1, the owner's "the preview goes dark"): a paused playhead on a
+            moment where no clip plays is a legitimately black frame — say so, instead of a
+            silent black stage that reads as broken. Visual-only (aria-hidden). */}
+        {!playing && !hasVisibleClip ? (
+          <span className={styles.emptyHint} aria-hidden="true">
+            {hasAnyClip
+              ? `Nothing plays at ${formatDuration(Math.round(t))}.`
+              : "Add a clip to preview it here."}
+          </span>
         ) : null}
         {exact?.loaded ? (
           <span
