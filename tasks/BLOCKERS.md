@@ -4,6 +4,24 @@ None open.
 
 ## Known differences (accepted, not blockers)
 
+### T-221: bottom-right toasts briefly cover the inspector's bottom row (recorded 2026-12-03)
+
+Bottom-right was chosen as the least-covered corner, but it is not empty: on
+Arrange the inspector column spans both grid rows, so its bottom row (the Close /
+Remove clip buttons) sits near the viewport bottom, and a stack of two toasts
+(24 rem wide) covers that row for the stack's lifetime; three toasts additionally
+clip the "Fit" zoom button's edge and the tail of the static two-line hint. What
+the old bottom-centre covered — the Add-clip button, the start of the ruler and
+the clips, where the user's attention is the moment "Imported …" / "Clip added …"
+fire (docs/21 N3, the owner-visible complaint) — is now clear in the 11/11b shots.
+The alternative corners are strictly worse: bottom-left covers the Media tiles and
+the clips (clips start at 0 s, left edge), top corners cover the Next-step banner
+and the inspector's live form fields, and the ticket forbids per-page special
+casing. Accepted: Close/Remove clip is unreachable for the few seconds the stack
+is alive, exactly on the add-clip moment; if a future flow needs Remove while a
+stack is up, shorten the stack's lifetime or width rather than reverting the
+placement.
+
 ### T-219: the 3-column layout holds only for 996–1100 px wide, one column below (recorded 2026-12-02)
 
 The ticket assumed the preview column could shrink freely, but the transport bar sets a
