@@ -183,6 +183,8 @@ Related gap for a follow-up (not in T-212's file list, so left as is): dragging 
 Media onto the timeline (`Timeline.onDrop`) still creates clips with `fit: "fill"` unconditionally;
 that path should use `defaultFit` too.
 
+**Closed by T-226 (2026-12-04):** the drop path now uses `defaultFit` too.
+
 ### T-214: the ticket's `house` chip prop was omitted (recorded 2026-12-01)
 
 The ticket lists `house` (the T-213 chip element) among `PlayerBar`'s props. Owner decision D-1 (2026-11-29) says fully automatic, no control at all — no chip of any kind. `PlayerBar` therefore has no `house` prop; the T-213 passive house-mirror `note` (role=alert) is rendered in the bar instead, which is strictly more informative and still carries no user control.
