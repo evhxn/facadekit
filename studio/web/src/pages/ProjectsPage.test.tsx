@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as client from "../api/client";
@@ -55,13 +55,32 @@ describe("ProjectsPage", () => {
     expect(m.createProject).toHaveBeenCalledWith("Garage", { width: 1280, height: 720, fps: 30 });
   });
 
-  it("deletes after confirmation", async () => {
+  it("asks in the app's own dialog, not window.confirm, and deletes on confirm (T-223)", async () => {
     m.deleteProject.mockResolvedValue(undefined);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const confirm = vi.spyOn(window, "confirm");
     renderPage();
     await screen.findByText("Front yard");
     fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain("Front yard");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(m.deleteProject).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(m.deleteProject).toHaveBeenCalledWith("p1"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("Cancel and Escape keep the project (T-223)", async () => {
+    renderPage();
+    await screen.findByText("Front yard");
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete" })[0]!);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(m.deleteProject).not.toHaveBeenCalled();
+    expect(screen.getByText("Front yard")).toBeTruthy();
   });
 
   it("a first visit shows the four steps and Start takes you to the name field", async () => {
