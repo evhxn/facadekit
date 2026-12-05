@@ -226,6 +226,7 @@ class ProjectorHub:
             if waiter is not None:
                 waiter.acked = True
                 waiter.event.set()
+        return None
 
     # -- sending -----------------------------------------------------------
 
