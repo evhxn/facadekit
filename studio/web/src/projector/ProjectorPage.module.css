@@ -61,3 +61,35 @@
   font-size: 2rem;
   background: #000;
 }
+
+/* T-217: the window is not the projector's exact resolution; the picture is letterboxed. */
+.mismatch {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  /* Above the live canvas, which the live renderer appends after this element. */
+  z-index: 1;
+  pointer-events: none;
+  max-width: 70vw;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font: 14px/1.4 sans-serif;
+  text-align: left;
+  opacity: 0;
+  animation: mismatch-fade-in 250ms ease-out forwards;
+}
+
+@keyframes mismatch-fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mismatch {
+    animation: none;
+    opacity: 1;
+  }
+}

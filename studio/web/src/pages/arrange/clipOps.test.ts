@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { makeProject } from "../../api/client.test";
-import type { Asset, Clip, Project } from "../../api/types";
+import type { Asset, Clip, Project, Surface } from "../../api/types";
 import {
   addClip,
+  assetAspect,
+  cropNote,
+  croppedFraction,
+  defaultFit,
   duplicateClips,
+  draftFit,
   findClip,
   moveClips,
   moveClipToTrack,
   overlaps,
   removeClip,
   setShowAudio,
+  surfaceAspect,
   trimClip,
   updateClip,
 } from "./clipOps";
@@ -209,5 +215,83 @@ describe("duplicateClips", () => {
     const ids = duplicateClips(p, ["a"]);
     expect(p.timeline.tracks).toHaveLength(2);
     expect(findClip(p, ids[0]!)?.track).toBe(p.timeline.tracks[1]);
+  });
+});
+
+const asset: Asset = {
+  id: "ast_1",
+  kind: "image",
+  filename: "a.png",
+  original_name: "a.png",
+  width: 10,
+  height: 10,
+  duration_ms: null,
+  fps: null,
+  has_audio: false,
+  has_alpha: false,
+};
+
+const surface: Surface = {
+  id: "sur_1",
+  name: "Facade",
+  quad: [
+    [0, 0],
+    [100, 0],
+    [100, 200],
+    [0, 200],
+  ],
+  mask: null,
+  feather_px: 0,
+  aspect: 0.5,
+  mesh: null,
+};
+
+describe("default fit (T-212)", () => {
+  it("fills only when picture and surface are close in shape", () => {
+    expect(defaultFit(16 / 9, 16 / 9)).toBe("fill");
+    expect(defaultFit(1.125, 1)).toBe("fill"); // 12.5 % apart
+    expect(defaultFit(16 / 9, 0.5)).toBe("fit"); // a tall facade
+    expect(defaultFit(null, 16 / 9)).toBe("fit"); // unknown dimensions
+  });
+
+  it("treats exactly 15 % apart as the inclusive boundary", () => {
+    expect(defaultFit(23, 20)).toBe("fill"); // ratio 1.15, at the boundary
+    expect(defaultFit(24, 20)).toBe("fit"); // ratio 1.2, outside
+    expect(defaultFit(16, 20)).toBe("fit"); // ratio 0.8, outside
+  });
+
+  it("draftFit re-derives until Fit is touched, then keeps the choice", () => {
+    expect(draftFit(16 / 9, 0.5, false, "fill")).toBe("fit");
+    expect(draftFit(16 / 9, 16 / 9, false, "fit")).toBe("fill");
+    expect(draftFit(16 / 9, 0.5, true, "stretch")).toBe("stretch");
+    expect(draftFit(16 / 9, null, false, "fill")).toBe("fill"); // shape unknown: keep
+  });
+
+  it("assetAspect and surfaceAspect resolve real shapes and null out the unknown", () => {
+    expect(assetAspect({ ...asset, kind: "video", width: 1920, height: 1080 })).toBeCloseTo(
+      16 / 9,
+      5,
+    );
+    expect(assetAspect({ ...asset, kind: "audio", width: null, height: null })).toBeNull();
+    expect(surfaceAspect(surface)).toBe(0.5);
+    expect(surfaceAspect({ ...surface, aspect: 0 })).toBeCloseTo(0.5, 5); // from the quad
+  });
+
+  it("croppedFraction measures the fill crop and is 0 for fit and stretch", () => {
+    expect(croppedFraction(1920, 1080, 16 / 9, "fill")).toBe(0); // same shape
+    // The ticket listed 0 here, but a 16:9 picture on a 9:16 surface loses ~68 % — the exact
+    // "zoomed in" case the ticket's goal is to surface (recorded in tasks/BLOCKERS.md).
+    expect(croppedFraction(1920, 1080, 0.5625, "fill")).toBeCloseTo(0.6836, 3);
+    expect(croppedFraction(1920, 1080, 0.5, "fill")).toBeGreaterThan(0.4);
+    expect(croppedFraction(1080, 1920, 16 / 9, "fill")).toBeCloseTo(0.6836, 3);
+    expect(croppedFraction(1920, 1080, 0.5625, "fit")).toBe(0);
+    expect(croppedFraction(1920, 1080, 0.5625, "stretch")).toBe(0);
+  });
+
+  it("cropNote rounds to the nearest 5 % and hides small crops", () => {
+    expect(cropNote(0.09)).toBeNull();
+    expect(cropNote(0.1)).toBe("Cuts off about 10% of the picture.");
+    expect(cropNote(0.14)).toBe("Cuts off about 15% of the picture.");
+    expect(cropNote(0.6836)).toBe("Cuts off about 70% of the picture.");
   });
 });

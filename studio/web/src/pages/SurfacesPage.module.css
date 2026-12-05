@@ -8,6 +8,9 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
+  /* One row exactly as tall as the page: the properties panel scrolls inside its own column
+     instead of growing the page past the fold (T-225). */
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--space-4);
 }
 .canvasArea {
@@ -23,6 +26,30 @@
 }
 .toggle {
   display: inline-flex;
+}
+/* The Display menu: three page options behind one header button (T-225). */
+.display {
+  position: relative;
+}
+.displayPanel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 32px));
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px #0006;
+}
+.displayRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 .note {
   color: var(--warn);
@@ -49,6 +76,7 @@
   }
   .page {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     height: auto;
   }
   .canvasArea {

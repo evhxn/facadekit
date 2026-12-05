@@ -179,6 +179,42 @@ export const scenes: Scene[] = [
     assets: { square: checker() },
     clips: [{ asset: "square", surface: "s", track: 0, fit: "fit" }],
   },
+  // T-211: a square picture on a tall surface (aspect 0.61) — fill crops the sides, fit
+  // letterboxes. Both pin that the two renderers frame the same window.
+  {
+    name: "fill-tall",
+    t_ms: 1000,
+    surfaces: {
+      s: {
+        quad: [
+          [170, 20],
+          [310, 20],
+          [310, 250],
+          [170, 250],
+        ],
+        aspect: 140 / 230,
+      },
+    },
+    assets: { square: checker() },
+    clips: [{ asset: "square", surface: "s", track: 0, fit: "fill" }],
+  },
+  {
+    name: "fit-tall",
+    t_ms: 1000,
+    surfaces: {
+      s: {
+        quad: [
+          [170, 20],
+          [310, 20],
+          [310, 250],
+          [170, 250],
+        ],
+        aspect: 140 / 230,
+      },
+    },
+    assets: { square: checker() },
+    clips: [{ asset: "square", surface: "s", track: 0, fit: "fit" }],
+  },
   blendScene("opacity-add", "add"),
   blendScene("screen", "screen"),
   {

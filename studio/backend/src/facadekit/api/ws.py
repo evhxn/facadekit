@@ -100,6 +100,10 @@ class ProjectorHub:
         self._seq = 0
         self._waiters: dict[int, _Waiter] = {}
         self._images: OrderedDict[int, bytes] = OrderedDict()
+        # T-217: last displayable message per mode kind, so a window that reconnects
+        # (refresh, Wi-Fi blip, reopened tab) is re-asserted instead of landing black.
+        # A backend restart begins at blank, so this can never show stale content.
+        self._last: dict[str, dict[str, Any]] = {"blank": {"type": "blank"}}
 
     def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
         self._loop = loop
@@ -167,7 +171,11 @@ class ProjectorHub:
             while True:
                 data = await ws.receive_json()
                 if isinstance(data, dict):
-                    self._handle(data)
+                    re = self._handle(data)
+                    if re is not None:
+                        # Re-assert the current show to the (re)connected window only;
+                        # no ack is requested (the window is ours to tell).
+                        await self._send_json(ws, re)
         except WebSocketDisconnect:
             pass
         except Exception:
@@ -193,7 +201,8 @@ class ProjectorHub:
         self._waiters.clear()
         return waiters
 
-    def _handle(self, data: dict[str, Any]) -> None:
+    def _handle(self, data: dict[str, Any]) -> dict[str, Any] | None:
+        """Handle a page message; returns a message to send back, if any."""
         kind = data.get("type")
         if kind == "hello":
             try:
@@ -201,13 +210,15 @@ class ProjectorHub:
                 width = round(float(data["width"]) * dpr)
                 height = round(float(data["height"]) * dpr)
             except (KeyError, TypeError, ValueError):
-                return
+                return None
             if width <= 0 or height <= 0:
-                return
+                return None
             with self._lock:
                 self._size = (width, height)
                 self._dpr = dpr
+                re = self._resend()
             self._publish_status()
+            return re
         elif kind == "ack":
             seq = data.get("seq")
             with self._lock:
@@ -215,6 +226,7 @@ class ProjectorHub:
             if waiter is not None:
                 waiter.acked = True
                 waiter.event.set()
+        return None
 
     # -- sending -----------------------------------------------------------
 
@@ -222,6 +234,33 @@ class ProjectorHub:
         # Caller holds the lock.
         self._seq += 1
         return self._seq
+
+    def _remember(self, message: dict[str, Any], payload: dict[str, Any]) -> None:
+        # Caller holds the lock. Keeps the last displayable message per mode kind so a
+        # re-connecting window can be re-asserted on hello (T-217). `transport` is
+        # never remembered (while paused there is no drift timer to re-assert it).
+        kind = message.get("type")
+        if kind in ("blank", "white", "grid"):
+            self._last[kind] = {"type": kind}
+        elif kind in ("outlines", "compositor"):
+            self._last[kind] = dict(payload)
+        elif kind == "image":
+            # The PNG must still be in the cache for the re-sent url to resolve.
+            if message.get("seq") in self._images:
+                self._last["image"] = dict(payload)
+            else:
+                self._last.pop("image", None)
+
+    def _resend(self) -> dict[str, Any] | None:
+        # Caller holds the lock. The current mode's last displayable message with a
+        # fresh seq, or None if there is none to show (an evicted image).
+        message = self._last.get(self._mode)
+        if message is None:
+            return None
+        if self._mode == "image" and message.get("seq") not in self._images:
+            self._last.pop("image", None)
+            return None
+        return {**message, "seq": self._next_seq()}
 
     async def _send_json(self, ws: WebSocket, message: dict[str, Any]) -> None:
         async with self._send_lock:
@@ -243,6 +282,7 @@ class ProjectorHub:
             if not isinstance(seq, int):
                 seq = self._next_seq()
             payload = {**message, "seq": seq}
+            self._remember(message, payload)
             waiter: _Waiter | None = None
             if wait_ack:
                 waiter = _Waiter()

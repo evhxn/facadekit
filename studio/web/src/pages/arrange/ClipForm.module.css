@@ -24,6 +24,15 @@
   flex: 1 1 80px;
   min-width: 0;
 }
+/* An effect setting: the field plus its "What is this?" button beside the caption. */
+.param {
+  flex: 1 1 96px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-1);
+}
 .check {
   flex-direction: row !important;
   align-items: center;
@@ -60,4 +69,37 @@
   border-radius: 4px;
   background: var(--warn-bg);
   font-size: 13px;
+}
+/* The "Cuts off about N% of the picture." line under the Fit field. */
+.cropNote {
+  color: var(--warn);
+}
+/* Inspector tabs: only the active panel is in the document, so the form stays short. */
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px;
+}
+.tab,
+.tabActive {
+  flex: 1;
+  padding: 4px 10px;
+  font-size: 13px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.tabActive {
+  background: var(--surface-2);
+  border-color: var(--accent);
+  color: inherit;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }

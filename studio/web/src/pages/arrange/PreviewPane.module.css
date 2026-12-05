@@ -6,9 +6,15 @@
 }
 .stage {
   position: relative;
+  /* T-214: the player is the main thing on the page. The picture takes the full column
+     width (it keeps the projector's aspect ratio) and is capped only by the space the
+     page header, transport bar and a 200 px timeline need to stay on screen. When the
+     cap bites, the picture letterboxes inside the black stage; it is never shorter than
+     240 px, so on a very short window the page scrolls instead of the player vanishing. */
   width: 100%;
-  /* Keeps the timeline in view under it on a laptop screen; the picture letterboxes. */
-  max-height: 42vh;
+  max-height: calc(100vh - 460px);
+  max-height: calc(100dvh - 460px);
+  min-height: 240px;
   background: #000;
 }
 .canvas,
@@ -29,29 +35,17 @@
   padding: 1px 6px;
   border-radius: 8px;
 }
-.transport {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* T-220: the quiet caption for a paused playhead on a moment where no clip plays
+   (a legitimate black frame) — bottom-centre, away from the badge corner, pointer
+   events pass through, and it is aria-hidden (screen readers hear the canvas label;
+   the Next-step banner already says what to do next). */
+.emptyHint {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 13px;
+  pointer-events: none;
 }
-.time {
-  font-variant-numeric: tabular-nums;
-}
-.house {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.note {
-  color: var(--warn);
-  margin: 0;
-}
-.play {
-  min-width: 7.5rem;
-  font-size: 1.05rem;
-}
-.houseHelp {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
+

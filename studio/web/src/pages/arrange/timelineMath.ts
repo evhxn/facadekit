@@ -1,6 +1,15 @@
 export const MIN_PX_PER_SEC = 10;
 export const MAX_PX_PER_SEC = 400;
 
+/**
+ * The px-per-second that exactly fills `panelPx` with `contentMs` of content, clamped to
+ * [MIN_PX_PER_SEC, MAX_PX_PER_SEC]. Zero or negative inputs give the minimum.
+ */
+export function fitPpm(contentMs: number, panelPx: number): number {
+  if (!(contentMs > 0) || !(panelPx > 0)) return MIN_PX_PER_SEC;
+  return Math.min(MAX_PX_PER_SEC, Math.max(MIN_PX_PER_SEC, (panelPx / contentMs) * 1000));
+}
+
 export function msToX(ms: number, pxPerMs: number): number {
   return ms * pxPerMs;
 }

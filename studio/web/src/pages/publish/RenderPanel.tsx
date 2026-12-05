@@ -147,17 +147,21 @@ export default function RenderPanel({
       {renders.length > 0 ? (
         <ul className={styles.list} aria-label="Renders">
           {renders.map((r) => (
-            <li key={r.render_id}>
-              <input
-                type="radio"
-                name="render"
-                aria-label={`Publish ${r.filename}`}
-                checked={selectedId === r.render_id}
-                onChange={() => onSelect(r.render_id)}
-              />
-              <span>Made {new Date(r.modified_at).toLocaleString()}</span>
+            <li key={r.render_id} title={r.filename}>
+              <label
+                className={styles.pick}
+                data-selected={selectedId === r.render_id || undefined}
+              >
+                <input
+                  type="radio"
+                  name="render"
+                  checked={selectedId === r.render_id}
+                  onChange={() => onSelect(r.render_id)}
+                />
+                <span className={styles.sendLabel}>Send this one</span>
+                <span>Made {new Date(r.modified_at).toLocaleString()}</span>
+              </label>
               <span>{(r.size_bytes / (1024 * 1024)).toFixed(1)} MB</span>
-              <span className={styles.note}>{r.filename}</span>
               <a href={renderFileUrl(project.id, r.render_id)} target="_blank" rel="noreferrer">
                 Preview
               </a>

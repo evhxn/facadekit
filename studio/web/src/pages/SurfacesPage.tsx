@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   ApiError,
@@ -340,36 +340,16 @@ export default function SurfacesPage() {
         tools={
           <>
             <UndoButtons />
-            <label className={styles.toggle}>
-              <input
-                type="checkbox"
-                checked={outlines}
-                onChange={(e) => {
-                  setOutlines(e.target.checked);
-                  if (e.target.checked) setNotConnected(false);
-                }}
-              />{" "}
-              Show outlines on projector
-            </label>
-            <InfoTip term="Projector outlines">
-              Draws every surface as a white outline on the real house while you edit, so you can
-              see where the light will land.
-            </InfoTip>
-            <label className={styles.toggle}>
-              <input
-                type="checkbox"
-                checked={autoCheck}
-                onChange={(e) => setAutoCheck(e.target.checked)}
-              />{" "}
-              Check on the house after Magic select
-            </label>
-            <InfoTip term="The house check">
-              After Magic select makes a surface, FacadeKit lights it up and uses the camera to
-              check that the light lands on the object.
-            </InfoTip>
-            <button type="button" onClick={() => setRemoteOpen(true)}>
-              Use phone as remote
-            </button>
+            <DisplayMenu
+              outlines={outlines}
+              onOutlines={(on) => {
+                setOutlines(on);
+                if (on) setNotConnected(false);
+              }}
+              autoCheck={autoCheck}
+              onAutoCheck={setAutoCheck}
+              onRemote={() => setRemoteOpen(true)}
+            />
           </>
         }
         next={{
@@ -599,5 +579,100 @@ function Properties({
         </button>
       </div>
     </section>
+  );
+}
+
+/**
+ * The page's display options behind one button, so the header keeps to one row (T-225): the two
+ * projector toggles and the phone remote. A plain disclosure: real checkboxes in a panel under
+ * the button; Esc or a click elsewhere closes it.
+ */
+function DisplayMenu({
+  outlines,
+  onOutlines,
+  autoCheck,
+  onAutoCheck,
+  onRemote,
+}: {
+  outlines: boolean;
+  onOutlines: (on: boolean) => void;
+  autoCheck: boolean;
+  onAutoCheck: (on: boolean) => void;
+  onRemote: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      ref.current?.querySelector("button")?.focus();
+    };
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className={styles.display}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        onClick={() => setOpen((v) => !v)}
+      >
+        Display ▾
+      </button>
+      {open ? (
+        <div id={panelId} role="group" aria-label="Display options" className={styles.displayPanel}>
+          <div className={styles.displayRow}>
+            <label className={styles.toggle}>
+              <input
+                type="checkbox"
+                checked={outlines}
+                onChange={(e) => onOutlines(e.target.checked)}
+              />{" "}
+              Show outlines on projector
+            </label>
+            <InfoTip term="Projector outlines">
+              Draws every surface as a white outline on the real house while you edit, so you can
+              see where the light will land.
+            </InfoTip>
+          </div>
+          <div className={styles.displayRow}>
+            <label className={styles.toggle}>
+              <input
+                type="checkbox"
+                checked={autoCheck}
+                onChange={(e) => onAutoCheck(e.target.checked)}
+              />{" "}
+              Check on the house after Magic select
+            </label>
+            <InfoTip term="The house check">
+              After Magic select makes a surface, FacadeKit lights it up and uses the camera to
+              check that the light lands on the object.
+            </InfoTip>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              onRemote();
+            }}
+          >
+            Use phone as remote
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }

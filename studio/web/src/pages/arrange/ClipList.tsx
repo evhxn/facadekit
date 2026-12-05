@@ -33,12 +33,16 @@ export function clipLabel(project: Project, clip: Clip): string {
   return assetName(project, clip.asset_id);
 }
 
-const sec = (ms: number) => (ms / 1000).toFixed(1);
+const BEATS_HINT = "To find beats, pick a song or video under \u201cShow audio\u201d.";
 
-export default function ClipList({
+/**
+ * Show-level settings above the timeline (T-215). The clip table this used to hold is gone:
+ * clips are seen and edited on the timeline, and their settings in the clip inspector.
+ * One compact row on purpose: the bar cannot afford a second row in the 700 px tall laptop
+ * walkthrough viewport, where the preview stage (at its T-214 minimum) sets the row height.
+ */
+export default function ShowBar({
   project,
-  selectedId,
-  onSelect,
   onAdd,
   onDuration,
   onShowAudio,
@@ -46,8 +50,6 @@ export default function ClipList({
   beats,
 }: {
   project: Project;
-  selectedId: string | null;
-  onSelect: (id: string) => void;
   onAdd: () => void;
   onDuration: (ms: number) => void;
   onShowAudio: (asset: Asset | null) => void;
@@ -55,98 +57,57 @@ export default function ClipList({
   /** Beat detection state: progress 0..1 while running, an error message when it failed. */
   beats: { busy: boolean; progress: number; error: string | null };
 }) {
-  const rows = sortedClips(project);
+  const noAudio = project.timeline.audio_asset_id === null;
   const eligible = project.assets.filter(
     (a) => a.kind === "audio" || (a.kind === "video" && a.has_audio),
   );
   return (
-    <section className={styles.list} aria-label="Clips">
-      <h2>Timeline</h2>
-      <div className={styles.settings}>
-        <SecondsInput
-          label="Timeline duration (s)"
-          valueMs={project.timeline.duration_ms}
-          minExclusive
-          onCommit={onDuration}
-        />
-        <label>
-          Show audio
-          <select
-            value={project.timeline.audio_asset_id ?? ""}
-            onChange={(e) =>
-              onShowAudio(project.assets.find((a) => a.id === e.target.value) ?? null)
-            }
-          >
-            <option value="">None</option>
-            {eligible.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.original_name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          onClick={onFindBeats}
-          disabled={beats.busy || project.timeline.audio_asset_id === null}
+    <section className={styles.bar} aria-label="Show settings">
+      <h3>Show</h3>
+      <SecondsInput
+        label="Timeline duration (s)"
+        valueMs={project.timeline.duration_ms}
+        minExclusive
+        onCommit={onDuration}
+      />
+      <label>
+        Show audio
+        <select
+          value={project.timeline.audio_asset_id ?? ""}
+          onChange={(e) =>
+            onShowAudio(project.assets.find((a) => a.id === e.target.value) ?? null)
+          }
         >
-          {beats.busy ? `Finding beats… ${Math.round(beats.progress * 100)} %` : "Find beats"}
-        </button>
-      </div>
-      {project.timeline.audio_asset_id === null ? (
-        <p className={styles.hint}>
-          To find beats, pick a song or video under &quot;Show audio&quot;.
+          <option value="">None</option>
+          {eligible.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.original_name}
+            </option>
+          ))}
+        </select>
+      </label>
+      {/* The "pick a song first" hint takes no layout space (it would add a row); it is a
+          tooltip for sighted users and screen-reader text for the disabled button. */}
+      {noAudio ? (
+        <span className={styles.srHint} id="show-beats-hint">
+          {BEATS_HINT}
+        </span>
+      ) : null}
+      <button
+        type="button"
+        onClick={onFindBeats}
+        disabled={beats.busy || noAudio}
+        title={noAudio ? BEATS_HINT : undefined}
+        aria-describedby={noAudio ? "show-beats-hint" : undefined}
+      >
+        {beats.busy ? `Finding beats… ${Math.round(beats.progress * 100)} %` : "Find beats"}
+      </button>
+      <button type="button" onClick={onAdd}>Add clip</button>
+      {beats.error ? (
+        <p role="alert" className={styles.error}>
+          {beats.error}
         </p>
       ) : null}
-      {beats.error ? <p role="alert">{beats.error}</p> : null}
-      <div className={styles.bar}>
-        <h3>Clips</h3>
-        <button type="button" onClick={onAdd}>
-          Add clip
-        </button>
-      </div>
-      <table className={styles.table}>
-        <thead>
-          <tr>
-            <th>Layer</th>
-            <th>File / effect</th>
-            <th>Surface</th>
-            <th>Start</th>
-            <th>Length</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
-            <tr>
-              <td colSpan={5}>
-                No clips yet. Press &quot;Add clip&quot; to put a video, picture or effect on the
-                timeline.
-              </td>
-            </tr>
-          ) : null}
-          {rows.map(({ clip, trackIndex }) => (
-            <tr
-              key={clip.id}
-              className={clip.id === selectedId ? styles.selected : undefined}
-              aria-selected={clip.id === selectedId}
-              tabIndex={0}
-              onClick={() => onSelect(clip.id)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onSelect(clip.id);
-                }
-              }}
-            >
-              <td>{trackIndex + 1}</td>
-              <td>{clipLabel(project, clip)}</td>
-              <td>{surfaceName(project, clip.surface_id)}</td>
-              <td>{sec(clip.start_ms)} s</td>
-              <td>{sec(clip.duration_ms)} s</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </section>
   );
 }

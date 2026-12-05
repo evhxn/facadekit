@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createLiveRenderer } from "../gl/compositor";
+import type { Project } from "../api/types";
 import { drawBlank, drawGrid, drawImage, drawOutlines, drawText, drawWhite } from "./draw";
 import {
   connectProjector,
@@ -15,6 +16,8 @@ export interface LiveRenderer {
   start(projectId: string, canvas: HTMLCanvasElement): void;
   transport(msg: TransportMessage): void;
   stop(): void;
+  /** Called once each time a project load resolves; returns an unregister function. */
+  onProject(cb: (p: Project) => void): () => void;
 }
 
 let liveRenderer: LiveRenderer | null = null;
@@ -51,6 +54,25 @@ export default function ProjectorPage() {
   const [fullscreen, setFullscreen] = useState(false);
   const [takenOver, setTakenOver] = useState(false);
   const [size, setSize] = useState(() => physicalSize());
+  // T-217 mismatch indicator: the loaded project's resolution, a flag for compositor
+  // mode, and a counter bumped on each compositor message so the note re-arms on every
+  // (re)assert and after each resize; it hides itself after 5 s.
+  const [inCompositor, setInCompositor] = useState(false);
+  const [liveShow, setLiveShow] = useState(0);
+  const [projSize, setProjSize] = useState<{ w: number; h: number } | null>(null);
+  const [noteVisible, setNoteVisible] = useState(false);
+
+  useEffect(() => {
+    const mismatch =
+      inCompositor && projSize !== null && (size.w !== projSize.w || size.h !== projSize.h);
+    if (!mismatch) {
+      setNoteVisible(false);
+      return;
+    }
+    setNoteVisible(true);
+    const t = window.setTimeout(() => setNoteVisible(false), 5000);
+    return () => window.clearTimeout(t);
+  }, [inCompositor, liveShow, projSize, size.w, size.h]);
 
   const render = useCallback((entry: { msg: ServerMessage; img?: HTMLImageElement }) => {
     const canvas = canvasRef.current;
@@ -62,6 +84,7 @@ export default function ProjectorPage() {
       liveRenderer?.stop();
       liveActive.current = false;
     }
+    if (msg.type !== "compositor" && msg.type !== "transport") setInCompositor(false);
     switch (msg.type) {
       case "blank":
         drawBlank(ctx, w, h);
@@ -82,9 +105,13 @@ export default function ProjectorPage() {
         if (liveRenderer) {
           liveRenderer.start(msg.project_id, canvas);
           liveActive.current = true;
+          // Beneath the (possibly still hidden) live canvas, until its first frame.
+          drawText(ctx, w, h, "Live preview");
         } else {
           drawText(ctx, w, h, "Live preview");
         }
+        setInCompositor(true);
+        setLiveShow((n) => n + 1);
         break;
       case "transport":
         if (liveRenderer && liveActive.current) liveRenderer.transport(msg);
@@ -105,8 +132,15 @@ export default function ProjectorPage() {
   }, [render]);
 
   useEffect(() => {
-    setLiveRenderer(createLiveRenderer());
-    return () => setLiveRenderer(null);
+    const live = createLiveRenderer();
+    setLiveRenderer(live);
+    const off = live.onProject((p) =>
+      setProjSize({ w: p.projector.width, h: p.projector.height }),
+    );
+    return () => {
+      off();
+      setLiveRenderer(null);
+    };
   }, []);
 
   useEffect(() => {
@@ -179,6 +213,14 @@ export default function ProjectorPage() {
     return <div className={styles.message}>Another projector window is active</div>;
   }
 
+  const mismatchNote =
+    noteVisible && projSize ? (
+      <p role="status" className={styles.mismatch}>
+        Window {size.w}×{size.h} — projector {projSize.w}×{projSize.h}. Go fullscreen
+        on the projector for an exact picture.
+      </p>
+    ) : null;
+
   return (
     <div className={styles.root}>
       <canvas
@@ -232,6 +274,7 @@ export default function ProjectorPage() {
           </p>
         </div>
       )}
+      {mismatchNote}
     </div>
   );
 }
