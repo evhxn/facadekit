@@ -96,7 +96,6 @@ export default function MediaLibrary({
 
   return (
     <section className={styles.library} aria-label="Media library">
-      <h2>Media</h2>
       <div
         className={`${styles.drop} ${dragOver ? styles.dragOver : ""}`}
         onDragOver={(e) => {

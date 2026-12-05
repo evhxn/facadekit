@@ -20,7 +20,15 @@ import Markers, { BeatMenu } from "./Markers";
 import { ASSET_DRAG_TYPE, EFFECT_DRAG_TYPE } from "./MediaLibrary";
 import { defaultGenerator, GENERATOR_TYPES, type GeneratorType } from "../../gl/generators";
 import Waveform, { WAVE_H } from "./Waveform";
-import { MAX_PX_PER_SEC, MIN_PX_PER_SEC, msToX, rulerTicks, snap, xToMs } from "./timelineMath";
+import {
+  fitPpm,
+  MAX_PX_PER_SEC,
+  MIN_PX_PER_SEC,
+  msToX,
+  rulerTicks,
+  snap,
+  xToMs,
+} from "./timelineMath";
 import { useTransportTime, type Transport } from "./transport";
 import InfoTip from "../../components/InfoTip";
 import styles from "./Timeline.module.css";
@@ -32,6 +40,8 @@ const DEFAULT_PX_PER_SEC = 50;
 const DEFAULT_IMAGE_MS = 5000;
 const DEFAULT_EFFECT_MS = 5000;
 const DRAG_THRESHOLD_PX = 3;
+/** Room kept after the end of the show (the content is this much wider than the show). */
+const END_PAD_PX = 80;
 
 interface Ghost {
   start_ms: number;
@@ -104,6 +114,8 @@ export default function Timeline({
   const contentRef = useRef<HTMLDivElement>(null);
   const session = useRef<Session | null>(null);
   const zoomAnchor = useRef<{ ms: number; x: number } | null>(null);
+  /** Set by any explicit zoom (buttons, Ctrl/Cmd-wheel, Fit): auto-fit then stays out of the way. */
+  const userZoomed = useRef(false);
 
   const projectRef = useRef(project);
   projectRef.current = project;
@@ -118,7 +130,7 @@ export default function Timeline({
   const tracks = project.timeline.tracks;
   const nTracks = tracks.length;
   const duration = project.timeline.duration_ms;
-  const width = Math.max(msToX(duration, ppm) + 80, 200);
+  const width = Math.max(msToX(duration, ppm) + END_PAD_PX, 200);
   const waveTop = RULER_H + (nTracks + 1) * ROW_H;
   const audioId = project.timeline.audio_asset_id;
   const height = waveTop + (audioId ? WAVE_H : 0);
@@ -134,12 +146,28 @@ export default function Timeline({
       e.preventDefault();
       const x = e.clientX - el.getBoundingClientRect().left;
       zoomAnchor.current = { ms: xToMs(x + el.scrollLeft, ppmRef.current), x };
+      userZoomed.current = true;
       const factor = Math.exp(-e.deltaY * 0.0015);
       setPxPerSec((p) => Math.min(MAX_PX_PER_SEC, Math.max(MIN_PX_PER_SEC, p * factor)));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
+
+  // A short show opens zoomed to fill the panel instead of leaving it half empty. Only the
+  // initial default: it applies on mount and when another project is loaded, only while the
+  // content is narrower than the panel at the current zoom (a long show keeps the default and
+  // scrolls), and never after the user zoomed on purpose.
+  const projectId = project.id;
+  useLayoutEffect(() => {
+    if (userZoomed.current) return;
+    const el = scrollerRef.current;
+    const dur = projectRef.current.timeline.duration_ms;
+    if (!el || dur <= 0) return;
+    const panelPx = el.clientWidth - END_PAD_PX;
+    if (panelPx <= 0) return;
+    if (dur * ppmRef.current < panelPx) setPxPerSec(fitPpm(dur, panelPx));
+  }, [projectId]);
 
   // M adds a user marker at the playhead; Delete removes the selected user marker.
   useEffect(() => {
@@ -413,6 +441,7 @@ export default function Timeline({
 
   /** Zoom by a factor, keeping the play line where it is on screen. */
   function zoomBy(factor: number) {
+    userZoomed.current = true;
     const el = scrollerRef.current;
     if (el) {
       const x = msToX(tRef.current, ppmRef.current) - el.scrollLeft;
@@ -425,11 +454,11 @@ export default function Timeline({
 
   /** Zoom so the whole show fits the visible width. */
   function zoomToFit() {
+    userZoomed.current = true;
     const el = scrollerRef.current;
     const dur = projectRef.current.timeline.duration_ms;
     if (!el || dur <= 0) return;
-    const pps = ((el.clientWidth - 80) / dur) * 1000;
-    setPxPerSec(Math.min(MAX_PX_PER_SEC, Math.max(MIN_PX_PER_SEC, pps)));
+    setPxPerSec(fitPpm(dur, el.clientWidth - END_PAD_PX));
     el.scrollLeft = 0;
   }
 
@@ -463,8 +492,9 @@ export default function Timeline({
       );
     }
     if (target)
-      (contentRef.current?.querySelector(`[data-clip-id="${target.id}"]`) as HTMLElement | null)
-        ?.focus();
+      (
+        contentRef.current?.querySelector(`[data-clip-id="${target.id}"]`) as HTMLElement | null
+      )?.focus();
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -692,8 +722,7 @@ export default function Timeline({
               // time, or the selected one when the row has a selection.
               const selectedInRow = track.clips.find((c) => selectedIds.includes(c.id));
               const tabStopId =
-                (selectedInRow ??
-                  [...track.clips].sort((a, b) => a.start_ms - b.start_ms)[0])
+                (selectedInRow ?? [...track.clips].sort((a, b) => a.start_ms - b.start_ms)[0])
                   ?.id ?? null;
               return (
                 <div

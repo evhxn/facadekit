@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import EffectsLibrary from "./EffectsLibrary";
 
@@ -39,6 +39,12 @@ describe("EffectsLibrary (T-216)", () => {
     cleanup();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("has no visible heading of its own: the tab already says Effects (T-224)", () => {
+    render(<EffectsLibrary onAdd={onAdd} />);
+    const section = screen.getByRole("region", { name: "Effects library" });
+    expect(within(section).queryAllByRole("heading")).toHaveLength(0);
   });
 
   it("produces a labelled tile for all 12 generator types", () => {

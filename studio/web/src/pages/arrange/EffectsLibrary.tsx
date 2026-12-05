@@ -80,7 +80,6 @@ export default function EffectsLibrary({ onAdd }: { onAdd: (type: GeneratorType)
 
   return (
     <section className={styles.library} aria-label="Effects library">
-      <h2>Effects</h2>
       <div className={styles.grid}>
         {GENERATOR_TYPES.map((t) => {
           const caption = flashWarning(defaultGenerator(t));
