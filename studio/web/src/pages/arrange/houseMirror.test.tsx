@@ -64,9 +64,7 @@ function Probe({ transport }: { transport: Transport }) {
   return (
     <div>
       <div data-testid="state">{state}</div>
-      {note ? (
-        <p role="alert">{note}</p>
-      ) : null}
+      {note ? <p role="alert">{note}</p> : null}
     </div>
   );
 }
@@ -115,11 +113,9 @@ describe("useHouseMirror (T-213)", () => {
   it("first Play when connected: saveNow, then show compositor, then transport", async () => {
     vi.mocked(projectorStatus).mockResolvedValue(status(true));
     const calls: string[] = [];
-    const saveNow = vi
-      .spyOn(useProjectStore.getState(), "saveNow")
-      .mockImplementation(async () => {
-        calls.push("save");
-      });
+    const saveNow = vi.spyOn(useProjectStore.getState(), "saveNow").mockImplementation(async () => {
+      calls.push("save");
+    });
     vi.mocked(projectorShow).mockImplementation(async () => {
       calls.push("show");
       return status(true);
@@ -143,6 +139,41 @@ describe("useHouseMirror (T-213)", () => {
     );
     expect(stateText()).toBe("live");
     saveNow.mockRestore();
+  });
+
+  it("a second Play before the first start resolves shows the house once (T-226)", async () => {
+    vi.mocked(projectorStatus).mockResolvedValue(status(true));
+    let release: (v: ProjectorStatus) => void = () => {};
+    vi.mocked(projectorShow).mockImplementation(
+      () => new Promise<ProjectorStatus>((resolve) => (release = resolve)),
+    );
+    render(<Probe transport={transport} />);
+    await flush();
+    act(() => transport.play());
+    act(() => transport.pause());
+    act(() => transport.play());
+    await flush();
+    expect(projectorShow).toHaveBeenCalledTimes(1);
+    release(status(true));
+    await flush();
+    expect(projectorShow).toHaveBeenCalledTimes(1);
+    expect(stateText()).toBe("live");
+  });
+
+  it("a failed start can be retried with the next Play (T-226)", async () => {
+    vi.mocked(projectorStatus).mockResolvedValue(status(true));
+    vi.mocked(projectorShow).mockRejectedValueOnce(new Error("boom"));
+    render(<Probe transport={transport} />);
+    await flush();
+    act(() => transport.play());
+    await flush();
+    expect(stateText()).toBe("ready");
+    act(() => transport.pause());
+    vi.mocked(projectorShow).mockResolvedValue(status(true));
+    act(() => transport.play());
+    await flush();
+    expect(projectorShow).toHaveBeenCalledTimes(2);
+    expect(stateText()).toBe("live");
   });
 
   it("pause keeps the house live and sends playing: false", async () => {
@@ -194,9 +225,9 @@ describe("useHouseMirror (T-213)", () => {
 
     view.unmount();
     await flush();
-    expect(
-      vi.mocked(projectorShow).mock.calls.filter((c) => c[0]?.mode === "blank"),
-    ).toHaveLength(1);
+    expect(vi.mocked(projectorShow).mock.calls.filter((c) => c[0]?.mode === "blank")).toHaveLength(
+      1,
+    );
   });
 
   it("a not-connected transport failure ends in no-projector with the passive alert", async () => {

@@ -19,6 +19,7 @@ const DRIFT_INTERVAL_MS = 2000;
 export function useHouseMirror(transport: Transport, projectId: string, revision: number) {
   const [state, setState] = useState<HouseState>("no-projector");
   const stateRef = useRef<HouseState>("no-projector");
+  const startingRef = useRef(false);
   const [note, setNote] = useState<string | null>(null);
   const [playing, setPlaying] = useState(transport.playing);
 
@@ -56,6 +57,9 @@ export function useHouseMirror(transport: Transport, projectId: string, revision
 
   /** ready -> live: the user pressed Play (never by itself). */
   const startLive = useCallback(async () => {
+    // One start at a time: a second Play before the first one resolves must not show twice.
+    if (startingRef.current) return;
+    startingRef.current = true;
     setNote(null);
     try {
       await useProjectStore.getState().saveNow();
@@ -63,6 +67,8 @@ export function useHouseMirror(transport: Transport, projectId: string, revision
     } catch (e) {
       fail(e);
       return;
+    } finally {
+      startingRef.current = false;
     }
     setStateBoth("live");
     await sendTransport();

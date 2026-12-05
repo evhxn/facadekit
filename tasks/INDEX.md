@@ -140,6 +140,7 @@ Conflict notes: T-210, T-211, T-213 and T-214 all edit `pages/arrange/PreviewPan
 | 5 | T-223 | Publish render list by name; in-app project delete confirmation (N7, 19 P4) | S | – |
 | 6 | T-224 | Arrange details: one library heading; auto-fit short shows (N5, N6) | S | 215, 216 |
 | 7 | T-225 | Surfaces: one tool row at narrow widths (19 S8/S9) | S | – |
+| 8 | T-226 | Small follow-ups: drop uses the smart fit; Play cannot start the house twice | S | 212, 213 |
 
 Conflict notes: T-219 (CSS + walkthrough spec), T-220 (PreviewPane) and T-224 (arrange sub-components + timelineMath) all touch the Arrange area but share no files — they can run in parallel. The walkthrough spec is edited by T-219 only. T-221 is the only Haiku ticket and touches one CSS file.
 
@@ -149,4 +150,4 @@ Scope is in `docs/03-roadmap.md` §3–4: FPP script plugin, Pi-attached camera,
 
 ## Counts
 
-MVP: 38 tickets (8 Haiku, 30 Sonnet, 2 of them flagged). v1: 17 tickets (4 Haiku, 13 Sonnet, 2 flagged). v1.2: 9 tickets (9 Sonnet, all landed 2026-12-02). v1.3: 7 tickets (1 Haiku, 6 Sonnet).
+MVP: 38 tickets (8 Haiku, 30 Sonnet, 2 of them flagged). v1: 17 tickets (4 Haiku, 13 Sonnet, 2 flagged). v1.2: 9 tickets (9 Sonnet, all landed 2026-12-02). v1.3: 8 tickets (1 Haiku, 7 Sonnet).

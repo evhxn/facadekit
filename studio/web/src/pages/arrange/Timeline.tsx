@@ -8,6 +8,7 @@ import { clipLabel } from "./ClipList";
 import { alternateSurfaces, splitClipOnBeats } from "./beatOps";
 import {
   addClip,
+  assetAspect,
   defaultFit,
   duplicateClips,
   findClip,
@@ -559,17 +560,22 @@ export default function Timeline({
     if (assetId) {
       const asset = p.assets.find((a) => a.id === assetId);
       if (!asset || asset.kind === "audio") return;
+      const surface = p.surfaces[0] ?? null;
       clip = {
         id: newId("clp"),
         asset_id: asset.id,
         generator: null,
-        surface_id: p.surfaces[0]?.id ?? CANVAS_ID,
+        surface_id: surface?.id ?? CANVAS_ID,
         start_ms: Math.max(0, Math.round(xToMs(x, ppmRef.current))),
         duration_ms:
           asset.duration_ms && asset.duration_ms > 0 ? asset.duration_ms : DEFAULT_IMAGE_MS,
         in_offset_ms: 0,
         loop: true,
-        fit: "fill",
+        // The same smart default as the Add clip form: crop only when the shapes nearly match.
+        fit: defaultFit(
+          assetAspect(asset),
+          surface ? surfaceAspect(surface) : p.projector.width / p.projector.height,
+        ),
         opacity: 1,
         fade_in_ms: 0,
         fade_out_ms: 0,

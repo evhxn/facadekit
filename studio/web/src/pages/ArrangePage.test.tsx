@@ -287,6 +287,44 @@ describe("ArrangePage", () => {
     expect(clips[0]).toMatchObject({ asset_id: "ast_v", duration_ms: 8000, surface_id: "canvas" });
   });
 
+  it("a dropped asset gets the smart fit, not always fill (T-226)", () => {
+    const fitOf = () => project().timeline.tracks[0]!.clips[0]!.fit;
+    const drop = () => {
+      const content = screen.getByTestId("new-layer-row").parentElement!;
+      fireEvent.drop(content, {
+        dataTransfer: { types: ["application/x-facadekit-asset"], getData: () => "ast_v" },
+      });
+    };
+    // A 16:9 video on the 16:9 whole frame: shapes match, so it fills.
+    renderPage();
+    drop();
+    expect(fitOf()).toBe("fill");
+    cleanup();
+
+    // The same video on a tall 9:16 door would lose two thirds of itself: it fits instead.
+    const tall = baseProject();
+    tall.surfaces = [
+      {
+        id: "srf_door",
+        name: "Door",
+        quad: [
+          [0, 0],
+          [90, 0],
+          [90, 160],
+          [0, 160],
+        ],
+        aspect: 0.5625,
+        feather_px: 0,
+        mask: null,
+        mesh: null,
+      } as Project["surfaces"][number],
+    ];
+    useProjectStore.setState({ project: tall });
+    renderPage();
+    drop();
+    expect(fitOf()).toBe("fit");
+  });
+
   it("deletes the selected timeline clip with Delete and undoes it with Ctrl+Z", () => {
     renderPage();
     fireEvent.click(screen.getByText("Add clip"));
