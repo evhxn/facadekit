@@ -300,7 +300,7 @@ test("sample project from Projects to a finished render, no hardware", async ({ 
     .getByRole("button", { name: /Effect: Starfield/ })
     .first()
     .click();
-  await expect(page.getByLabel("Seed")).toBeVisible();
+  await expect(page.getByLabel("Seed", { exact: true })).toBeVisible();
   await shot(page, who, "21b-sample-effect");
   await check(page);
   // The Effects tab (T-216): all 12 tiles with their offscreen-rendered stills.

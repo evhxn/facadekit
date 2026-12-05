@@ -15,6 +15,8 @@ export interface ParamSpec {
   label: string;
   kind: "color" | "number";
   def: number | string;
+  /** One plain sentence for the inspector's "What is this?" note. */
+  help: string;
   step?: number;
   min?: number;
   max?: number;

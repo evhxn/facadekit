@@ -24,6 +24,15 @@
   flex: 1 1 80px;
   min-width: 0;
 }
+/* An effect setting: the field plus its "What is this?" button beside the caption. */
+.param {
+  flex: 1 1 96px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-1);
+}
 .check {
   flex-direction: row !important;
   align-items: center;

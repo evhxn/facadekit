@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Asset, Clip, Surface } from "../../api/types";
+import { GENERATOR_PARAMS, GENERATOR_TYPES } from "../../gl/generators";
 import ClipForm, { CANVAS_ID } from "./ClipForm";
 
 const asset: Asset = {
@@ -151,6 +152,35 @@ describe("ClipForm source switch", () => {
     expect(onPatch).toHaveBeenCalledWith({
       generator: { type: "stars", params: { color: "#ffffff", density: 12, seed: 7 } },
     });
+  });
+
+  it("explains every effect setting in plain words (T-222)", () => {
+    renderForm({
+      ...clip,
+      asset_id: null,
+      generator: { type: "stars", params: { color: "#ffffff", density: 12, seed: 1 } },
+    });
+    for (const spec of GENERATOR_PARAMS.stars) {
+      expect(screen.getByRole("button", { name: `What is ${spec.label}?` })).toBeTruthy();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "What is Seed?" }));
+    expect(screen.getByRole("note").textContent).toContain(
+      "Shuffles where the pattern starts. The same seed always gives the same picture; change it for a fresh look.",
+    );
+    // The label still names its input, so clicking the caption keeps focusing the field.
+    expect(screen.getByLabelText("Seed")).toBeTruthy();
+    expect(screen.getByLabelText("Colour")).toBeTruthy();
+  });
+
+  it("has a real help sentence for every parameter of every effect (T-222)", () => {
+    for (const type of GENERATOR_TYPES) {
+      for (const spec of GENERATOR_PARAMS[type]) {
+        expect(spec.help.trim().length, `${type}.${spec.key}`).toBeGreaterThan(20);
+        expect(spec.help, `${type}.${spec.key}`).not.toMatch(/…|\.\.\.|TODO|TBD|lorem/i);
+        expect(spec.help, `${type}.${spec.key}`).not.toMatch(/shader|\bUV\b|noise/i);
+        expect(spec.help.endsWith("."), `${type}.${spec.key}`).toBe(true);
+      }
+    }
   });
 
   it("warns about a fast strobe (photosensitivity)", () => {
@@ -346,9 +376,7 @@ describe("ClipForm fit (T-212)", () => {
     const { surface } = clipTabSelects();
     fireEvent.change(surface, { target: { value: "sur_tall" } });
     expect(onPatch).toHaveBeenLastCalledWith({ surface_id: "sur_tall" });
-    expect(onPatch).not.toHaveBeenCalledWith(
-      expect.objectContaining({ fit: expect.any(String) }),
-    );
+    expect(onPatch).not.toHaveBeenCalledWith(expect.objectContaining({ fit: expect.any(String) }));
   });
 
   it("resets the fit-touched flag when a different clip is selected", () => {
@@ -364,7 +392,10 @@ describe("ClipForm fit (T-212)", () => {
       onLayer: vi.fn(),
     };
     const { rerender } = render(
-      <ClipForm clip={{ ...clip, asset_id: "ast_w", surface_id: "sur_43", fit: "fit" }} {...shared} />,
+      <ClipForm
+        clip={{ ...clip, asset_id: "ast_w", surface_id: "sur_43", fit: "fit" }}
+        {...shared}
+      />,
     );
     const fit = fitSelect();
     expect(fit).not.toBeNull();
@@ -390,9 +421,7 @@ describe("ClipForm tabs (T-215)", () => {
     const clipTab = screen.getByRole("tab", { name: "Clip" });
     expect(clipTab.getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("tab", { name: "Look" }).getAttribute("aria-selected")).toBe("false");
-    expect(screen.getByRole("tab", { name: "Timing" }).getAttribute("aria-selected")).toBe(
-      "false",
-    );
+    expect(screen.getByRole("tab", { name: "Timing" }).getAttribute("aria-selected")).toBe("false");
   });
 
   it("switches to the clip chosen by arrow keys, keeping focus", () => {
@@ -490,13 +519,9 @@ describe("ClipForm tabs (T-215)", () => {
     };
     const { rerender } = render(<ClipForm clip={clip} {...shared} />);
     showTab("timing");
-    expect(screen.getByRole("tab", { name: "Timing" }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
+    expect(screen.getByRole("tab", { name: "Timing" }).getAttribute("aria-selected")).toBe("true");
     rerender(<ClipForm clip={{ ...clip, id: "clp_2" }} {...shared} />);
     expect(screen.getByRole("tab", { name: "Clip" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("tab", { name: "Timing" }).getAttribute("aria-selected")).toBe(
-      "false",
-    );
+    expect(screen.getByRole("tab", { name: "Timing" }).getAttribute("aria-selected")).toBe("false");
   });
 });

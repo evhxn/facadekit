@@ -10,13 +10,7 @@ import {
   type ParamSpec,
 } from "../../gl/generators";
 import InfoTip from "../../components/InfoTip";
-import {
-  assetAspect,
-  cropNote,
-  croppedFraction,
-  draftFit,
-  surfaceAspect,
-} from "./clipOps";
+import { assetAspect, cropNote, croppedFraction, draftFit, surfaceAspect } from "./clipOps";
 import styles from "./ClipForm.module.css";
 
 const FIT_HELP: Record<Clip["fit"], string> = {
@@ -82,27 +76,30 @@ function NumberParam({
     setText((prev) => (parseFloat(prev) === value ? prev : String(value)));
   }, [value]);
   return (
-    <label>
-      {spec.label}
-      <input
-        type="number"
-        step={spec.step}
-        min={spec.min}
-        max={spec.max}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          const v = parseFloat(e.target.value);
-          if (
-            Number.isFinite(v) &&
-            (spec.min === undefined || v >= spec.min) &&
-            (spec.max === undefined || v <= spec.max)
-          ) {
-            onCommit(v);
-          }
-        }}
-      />
-    </label>
+    <div className={styles.param}>
+      <label>
+        {spec.label}
+        <input
+          type="number"
+          step={spec.step}
+          min={spec.min}
+          max={spec.max}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            const v = parseFloat(e.target.value);
+            if (
+              Number.isFinite(v) &&
+              (spec.min === undefined || v >= spec.min) &&
+              (spec.max === undefined || v <= spec.max)
+            ) {
+              onCommit(v);
+            }
+          }}
+        />
+      </label>
+      <InfoTip term={spec.label}>{spec.help}</InfoTip>
+    </div>
   );
 }
 
@@ -135,14 +132,17 @@ function EffectFields({
         {GENERATOR_PARAMS[generator.type].map((spec) => {
           const raw = generator.params[spec.key] ?? spec.def;
           return spec.kind === "color" ? (
-            <label key={spec.key}>
-              {spec.label}
-              <input
-                type="color"
-                value={typeof raw === "string" && /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : "#ffffff"}
-                onChange={(e) => setParam(spec.key, e.target.value)}
-              />
-            </label>
+            <div key={spec.key} className={styles.param}>
+              <label>
+                {spec.label}
+                <input
+                  type="color"
+                  value={typeof raw === "string" && /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : "#ffffff"}
+                  onChange={(e) => setParam(spec.key, e.target.value)}
+                />
+              </label>
+              <InfoTip term={spec.label}>{spec.help}</InfoTip>
+            </div>
           ) : (
             <NumberParam
               key={spec.key}
@@ -249,9 +249,9 @@ export default function ClipForm({
   }
 
   // "Cuts off about N% of the picture." under the Fit field for real surfaces only.
-  const noteAsset = clip.asset_id ? assets.find((a) => a.id === clip.asset_id) ?? null : null;
+  const noteAsset = clip.asset_id ? (assets.find((a) => a.id === clip.asset_id) ?? null) : null;
   const noteSurface =
-    clip.surface_id === CANVAS_ID ? null : surfaces.find((s) => s.id === clip.surface_id) ?? null;
+    clip.surface_id === CANVAS_ID ? null : (surfaces.find((s) => s.id === clip.surface_id) ?? null);
   const cropNoteText =
     !isEffect && noteAsset && noteSurface
       ? cropNote(
@@ -307,9 +307,7 @@ export default function ClipForm({
                   type="radio"
                   name="clip-source"
                   checked={!isEffect}
-                  onChange={() =>
-                    onPatch({ asset_id: visual[0]?.id ?? null, generator: null })
-                  }
+                  onChange={() => onPatch({ asset_id: visual[0]?.id ?? null, generator: null })}
                 />
                 Media
               </label>
@@ -430,9 +428,7 @@ export default function ClipForm({
                   <option value="stretch">Stretch</option>
                 </select>
                 <small>{FIT_HELP[clip.fit]}</small>
-                {cropNoteText ? (
-                  <small className={styles.cropNote}>{cropNoteText}</small>
-                ) : null}
+                {cropNoteText ? <small className={styles.cropNote}>{cropNoteText}</small> : null}
               </label>
             )}
             <label>
@@ -463,8 +459,8 @@ export default function ClipForm({
               </label>
               <InfoTip term="Blend">
                 How this clip mixes with what is under it. Normal covers it. Add and Screen let the
-                dark parts disappear, so a flame or snow video on a black background shows only
-                the flames or flakes.
+                dark parts disappear, so a flame or snow video on a black background shows only the
+                flames or flakes.
               </InfoTip>
             </div>
             <div className={styles.row}>
