@@ -144,10 +144,21 @@ Conflict notes: T-210, T-211, T-213 and T-214 all edit `pages/arrange/PreviewPan
 
 Conflict notes: T-219 (CSS + walkthrough spec), T-220 (PreviewPane) and T-224 (arrange sub-components + timelineMath) all touch the Arrange area but share no files — they can run in parallel. The walkthrough spec is edited by T-219 only. T-221 is the only Haiku ticket and touches one CSS file.
 
+## v1.4 follow-ups (gaps recorded by the v1.2 and v1.3 builds)
+
+| Order | Ticket | Title | Model | Depends on |
+|---|---|---|---|---|
+| 1 | T-227 | Projector window lands on the paused frame after a refresh (backend remembers the transport) | S | 213, 217 |
+| 2 | T-228 | User guide and status doc catch up with the v1.2 / v1.3 Arrange screen | H | 226, 227 |
+
+T-227 touches `api/ws.py` and one line of `docs/05-interfaces.md` (flag it in the commit). T-228 is docs only and must come after T-227 so the guide describes the paused-frame behaviour as built.
+
+Not ticketed (owner decision): making the backend `ClipSource` scale-invariant so the half-resolution parity runs can return to the 0.5 % limit (T-218 entry in `tasks/BLOCKERS.md`).
+
 ## v2 and later (not ticketed)
 
 Scope is in `docs/03-roadmap.md` §3–4: FPP script plugin, Pi-attached camera, audience-view correction, two projectors with blending, automatic surface detection, auto-sequencing, BYO-key generative content, phone as camera, projector power control, HEVC/60 fps presets. They are deliberately not broken into tickets: each depends on field results from the MVP and v1 (spikes S-2, S-5, S-8 in particular). Write those tickets after the v1 exit review.
 
 ## Counts
 
-MVP: 38 tickets (8 Haiku, 30 Sonnet, 2 of them flagged). v1: 17 tickets (4 Haiku, 13 Sonnet, 2 flagged). v1.2: 9 tickets (9 Sonnet, all landed 2026-12-02). v1.3: 8 tickets (1 Haiku, 7 Sonnet).
+MVP: 38 tickets (8 Haiku, 30 Sonnet, 2 of them flagged). v1: 17 tickets (4 Haiku, 13 Sonnet, 2 flagged). v1.2: 9 tickets (9 Sonnet, all landed 2026-12-02). v1.3: 8 tickets (1 Haiku, 7 Sonnet). v1.4: 2 tickets (1 Haiku, 1 Sonnet).
