@@ -93,9 +93,9 @@ If the scan fails, click **Skip scan (manual mode)** instead. You can then place
 
 ## 8. Add a video clip
 
-Go to **Arrange**. Import a video. Add a clip to the surface. Press **Play** to preview the show on the house.
+Go to **Arrange**. Import a video. Add a clip to the surface. Press **Play**. If the projector window is open, **Play** also shows the show on the house.
 
-You should see: the video playing on the garage door in the preview. Videos with a black background look best with blend mode **Add** or **Screen**.
+You should see: the video playing in the preview and, with the projector window open, on the garage door. When you press **Pause**, the picture stays on the house. Videos with a black background look best with blend mode **Add** or **Screen**.
 
 Only use videos you have the right to use. FacadeKit never uploads your media anywhere except to your own FPP.
 

@@ -47,6 +47,15 @@ as its source, then pick one:
 | Gentle flicker | A candle-like flicker, at most 3 changes a second |
 | Strobe | Hard flashes |
 
+**Effects tab.** In **Arrange**, the left column has two tabs: **Media** and **Effects**.
+**Effects** shows one tile for each effect above. Point at a tile to see the effect move
+(**Strobe** and **Gentle flicker** stay still, so browsing never flashes). Click a tile to open
+a new clip with that effect, then press **Add to timeline**. Or drag the tile onto the timeline.
+
+Each setting of an effect, such as **Colour**, **Density**, **Seed** or **Twinkle (Hz)**, has a
+**?** button next to it in the **Clip** tab. Click it to read one plain sentence about that
+setting.
+
 The same settings always give the same picture, in the preview and in the render. Change
 **Seed** to get a different starfield, snowfall or flicker.
 

@@ -1,6 +1,6 @@
 # 12. What is real, what is thin, what is missing
 
-Checked against the code on 2026-11-23, not against the plans. "Real" means it is built and has
+Checked against the code on 2026-12-08, not against the plans. "Real" means it is built and has
 tests. It does not mean it was tried on hardware. Hardware evidence so far: the owner's first run
 (2026-11-14, MacBook camera and a projector, Setup only), a scan with a real Logitech C920
 (2026-11-20), and one real reply from the owner's FPP 10.4 to `GET /api/fppd/version`
@@ -43,6 +43,9 @@ tests. It does not mean it was tried on hardware. Hardware evidence so far: the 
 | Timeline, clips, fades, blend modes | Real | |
 | Effects (generators) | Real, preview and render checked by the parity test only | Twelve: `solid`, `wash`, `outline`, `strobe`, plus `chase` (marching border), `rings`, `stars`, `snow`, `sweep`, `cycle`, `plasma`, `flicker` (seeded, deterministic). Each new one has a parity scene; none has been seen on a real house or projector. `flicker` is capped at 3 changes a second; `strobe` keeps its T-109 default of 8 Hz but the form warns above 3 Hz |
 | Sample projects | Real, simulator only | "Try a sample project" on Projects, or `facadekit new DIR.fkproj --sample [halloween\|winter]`: a simulated house (scan, door found on the scan, two windows) and a 12 s show of built-in effects and drawn pictures, labelled "simulated house". Reaches Publish with no hardware; the walkthrough runs it |
+| Player and automatic house mirroring | Real, simulator and browser only | One bar under the preview (Play/Pause, Back to start, scrubber, time). With a projector window open, **Play** shows the show on it, **Pause** keeps the frame, and leaving Arrange blanks it; there is no "Show on house" button. A refreshed or reopened projector window lands on the paused frame (T-227). With no projector window open, the browser preview is all there is. If the window's pixels differ from the project's, it letterboxes and shows a size note for 5 seconds. Never tried on a projector |
+| Effects tab (a tile per effect, point to see it move, click or drag to add; **?** help on every effect setting) | Real | Has component tests. Never tried on a projector |
+| Dark-frame hint and Final quality badge | Real | Paused where no clip plays, the preview says "Nothing plays at M:SS.s." or "Add a clip to preview it here." Paused on a clip, the exact backend frame replaces the live one and the badge says "Final quality" ("Exact frame unavailable" if that still fails). Never compared with a projector |
 | Live preview in the browser (WebGL) | Real | Approximate by design; the parity test keeps it close to the render |
 | Beat detection | Optional, off by default | Needs `librosa` (`facadekit[ai]`), which a normal install does not have |
 | Phone as a remote | Real | |
