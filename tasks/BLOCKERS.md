@@ -128,7 +128,7 @@ player remains the single source of truth for position (D-1). Candidate follow-u
 ticketed): have the hub also remember the last `transport` so a refresh while paused
 lands on the paused frame instead of t=0.
 
-Ticketed as T-227 (2026-12-07).
+Ticketed as T-227 (2026-12-07). Resolved by T-227 (2026-12-08).
 
 ### T-217: the mismatch note re-arms on every compositor message, not only connect/resize (recorded 2026-12-01)
 
