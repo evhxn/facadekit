@@ -122,7 +122,7 @@ def _to_full(logits: np.ndarray, full: tuple[int, int]) -> np.ndarray:
     w, h = full
     lg = np.asarray(logits, dtype=np.float32)
     if lg.shape != (h, w):
-        lg = cv2.resize(lg, (w, h), interpolation=cv2.INTER_LINEAR)
+        lg = np.asarray(cv2.resize(lg, (w, h), interpolation=cv2.INTER_LINEAR), dtype=np.float32)
     return lg > 0.0
 
 

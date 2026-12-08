@@ -6,11 +6,30 @@ import { useProjectStore } from "../../state/projectStore";
 import { CANVAS_ID } from "./ClipForm";
 import { clipLabel } from "./ClipList";
 import { alternateSurfaces, splitClipOnBeats } from "./beatOps";
-import { addClip, duplicateClips, findClip, moveClips, removeClip, trimClip } from "./clipOps";
+import {
+  addClip,
+  assetAspect,
+  defaultFit,
+  duplicateClips,
+  findClip,
+  moveClips,
+  removeClip,
+  surfaceAspect,
+  trimClip,
+} from "./clipOps";
 import Markers, { BeatMenu } from "./Markers";
-import { ASSET_DRAG_TYPE } from "./MediaLibrary";
+import { ASSET_DRAG_TYPE, EFFECT_DRAG_TYPE } from "./MediaLibrary";
+import { defaultGenerator, GENERATOR_TYPES, type GeneratorType } from "../../gl/generators";
 import Waveform, { WAVE_H } from "./Waveform";
-import { MAX_PX_PER_SEC, MIN_PX_PER_SEC, msToX, rulerTicks, snap, xToMs } from "./timelineMath";
+import {
+  fitPpm,
+  MAX_PX_PER_SEC,
+  MIN_PX_PER_SEC,
+  msToX,
+  rulerTicks,
+  snap,
+  xToMs,
+} from "./timelineMath";
 import { useTransportTime, type Transport } from "./transport";
 import InfoTip from "../../components/InfoTip";
 import styles from "./Timeline.module.css";
@@ -20,7 +39,10 @@ const RULER_H = 22;
 const SNAP_PX = 8;
 const DEFAULT_PX_PER_SEC = 50;
 const DEFAULT_IMAGE_MS = 5000;
+const DEFAULT_EFFECT_MS = 5000;
 const DRAG_THRESHOLD_PX = 3;
+/** Room kept after the end of the show (the content is this much wider than the show). */
+const END_PAD_PX = 80;
 
 interface Ghost {
   start_ms: number;
@@ -93,6 +115,8 @@ export default function Timeline({
   const contentRef = useRef<HTMLDivElement>(null);
   const session = useRef<Session | null>(null);
   const zoomAnchor = useRef<{ ms: number; x: number } | null>(null);
+  /** Set by any explicit zoom (buttons, Ctrl/Cmd-wheel, Fit): auto-fit then stays out of the way. */
+  const userZoomed = useRef(false);
 
   const projectRef = useRef(project);
   projectRef.current = project;
@@ -107,7 +131,7 @@ export default function Timeline({
   const tracks = project.timeline.tracks;
   const nTracks = tracks.length;
   const duration = project.timeline.duration_ms;
-  const width = Math.max(msToX(duration, ppm) + 80, 200);
+  const width = Math.max(msToX(duration, ppm) + END_PAD_PX, 200);
   const waveTop = RULER_H + (nTracks + 1) * ROW_H;
   const audioId = project.timeline.audio_asset_id;
   const height = waveTop + (audioId ? WAVE_H : 0);
@@ -123,12 +147,28 @@ export default function Timeline({
       e.preventDefault();
       const x = e.clientX - el.getBoundingClientRect().left;
       zoomAnchor.current = { ms: xToMs(x + el.scrollLeft, ppmRef.current), x };
+      userZoomed.current = true;
       const factor = Math.exp(-e.deltaY * 0.0015);
       setPxPerSec((p) => Math.min(MAX_PX_PER_SEC, Math.max(MIN_PX_PER_SEC, p * factor)));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
+
+  // A short show opens zoomed to fill the panel instead of leaving it half empty. Only the
+  // initial default: it applies on mount and when another project is loaded, only while the
+  // content is narrower than the panel at the current zoom (a long show keeps the default and
+  // scrolls), and never after the user zoomed on purpose.
+  const projectId = project.id;
+  useLayoutEffect(() => {
+    if (userZoomed.current) return;
+    const el = scrollerRef.current;
+    const dur = projectRef.current.timeline.duration_ms;
+    if (!el || dur <= 0) return;
+    const panelPx = el.clientWidth - END_PAD_PX;
+    if (panelPx <= 0) return;
+    if (dur * ppmRef.current < panelPx) setPxPerSec(fitPpm(dur, panelPx));
+  }, [projectId]);
 
   // M adds a user marker at the playhead; Delete removes the selected user marker.
   useEffect(() => {
@@ -402,6 +442,7 @@ export default function Timeline({
 
   /** Zoom by a factor, keeping the play line where it is on screen. */
   function zoomBy(factor: number) {
+    userZoomed.current = true;
     const el = scrollerRef.current;
     if (el) {
       const x = msToX(tRef.current, ppmRef.current) - el.scrollLeft;
@@ -414,12 +455,47 @@ export default function Timeline({
 
   /** Zoom so the whole show fits the visible width. */
   function zoomToFit() {
+    userZoomed.current = true;
     const el = scrollerRef.current;
     const dur = projectRef.current.timeline.duration_ms;
     if (!el || dur <= 0) return;
-    const pps = ((el.clientWidth - 80) / dur) * 1000;
-    setPxPerSec(Math.min(MAX_PX_PER_SEC, Math.max(MIN_PX_PER_SEC, pps)));
+    setPxPerSec(fitPpm(dur, el.clientWidth - END_PAD_PX));
     el.scrollLeft = 0;
+  }
+
+  /**
+   * Arrow keys move the keyboard focus between clips: Left/Right to the previous/next clip on
+   * the same layer (by start time), Up/Down to the clip nearest in time on the layer above or
+   * below. Stays put when the neighbouring layer is empty or the focus is on the top layer's
+   * only row above it (row 0 is the "new layer" drop row, which holds no clips).
+   */
+  function moveFocus(clipId: string, key: string) {
+    const found = findClip(projectRef.current, clipId);
+    if (!found) return;
+    const row = rowOfTrack(tracks.indexOf(found.track));
+    const clipsAt = (r: number): Clip[] => {
+      const t = tracks[nTracks - r];
+      return t ? [...t.clips].sort((a, b) => a.start_ms - b.start_ms) : [];
+    };
+    let target: Clip | null = null;
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      const list = clipsAt(row);
+      const i = list.findIndex((c) => c.id === clipId);
+      if (i >= 0) target = list[i + (key === "ArrowRight" ? 1 : -1)] ?? null;
+    } else {
+      const nextRow = row + (key === "ArrowDown" ? 1 : -1);
+      if (nextRow < 1 || nextRow > nTracks) return;
+      const list = clipsAt(nextRow);
+      if (list.length === 0) return;
+      const from = found.clip;
+      target = list.reduce((best, c) =>
+        Math.abs(c.start_ms - from.start_ms) < Math.abs(best.start_ms - from.start_ms) ? c : best,
+      );
+    }
+    if (target)
+      (
+        contentRef.current?.querySelector(`[data-clip-id="${target.id}"]`) as HTMLElement | null
+      )?.focus();
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -435,11 +511,18 @@ export default function Timeline({
         return;
       }
     }
-    // Enter on a focused clip opens its settings.
     const clipId = (e.target as HTMLElement).dataset?.clipId;
-    if (e.key === "Enter" && clipId) {
+    // Enter or Space on a focused clip selects it; again on an already selected clip it opens
+    // its settings (like a double-click).
+    if ((e.key === "Enter" || e.key === " ") && clipId) {
       e.preventDefault();
-      onOpen(clipId);
+      if (selectedIds.includes(clipId)) onOpen(clipId);
+      else onSelect([clipId]);
+      return;
+    }
+    if (clipId && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault();
+      moveFocus(clipId, e.key);
       return;
     }
     // With nothing selected, keys act on the clip that has the keyboard focus.
@@ -467,29 +550,61 @@ export default function Timeline({
 
   function onDrop(e: React.DragEvent<HTMLDivElement>) {
     const assetId = e.dataTransfer.getData(ASSET_DRAG_TYPE);
-    if (!assetId) return;
+    const effectType = e.dataTransfer.getData(EFFECT_DRAG_TYPE) as GeneratorType;
+    if (!assetId && !effectType) return;
     e.preventDefault();
     const p = projectRef.current;
-    const asset = p.assets.find((a) => a.id === assetId);
-    if (!asset || asset.kind === "audio") return;
     const { x, y } = local(e);
     const row = rowAt(y);
-    const clip: Clip = {
-      id: newId("clp"),
-      asset_id: asset.id,
-      generator: null,
-      surface_id: p.surfaces[0]?.id ?? CANVAS_ID,
-      start_ms: Math.max(0, Math.round(xToMs(x, ppmRef.current))),
-      duration_ms:
-        asset.duration_ms && asset.duration_ms > 0 ? asset.duration_ms : DEFAULT_IMAGE_MS,
-      in_offset_ms: 0,
-      loop: true,
-      fit: "fill",
-      opacity: 1,
-      fade_in_ms: 0,
-      fade_out_ms: 0,
-      blend: "normal",
-    };
+    let clip: Clip | null = null;
+    if (assetId) {
+      const asset = p.assets.find((a) => a.id === assetId);
+      if (!asset || asset.kind === "audio") return;
+      const surface = p.surfaces[0] ?? null;
+      clip = {
+        id: newId("clp"),
+        asset_id: asset.id,
+        generator: null,
+        surface_id: surface?.id ?? CANVAS_ID,
+        start_ms: Math.max(0, Math.round(xToMs(x, ppmRef.current))),
+        duration_ms:
+          asset.duration_ms && asset.duration_ms > 0 ? asset.duration_ms : DEFAULT_IMAGE_MS,
+        in_offset_ms: 0,
+        loop: true,
+        // The same smart default as the Add clip form: crop only when the shapes nearly match.
+        fit: defaultFit(
+          assetAspect(asset),
+          surface ? surfaceAspect(surface) : p.projector.width / p.projector.height,
+        ),
+        opacity: 1,
+        fade_in_ms: 0,
+        fade_out_ms: 0,
+        blend: "normal",
+      };
+    } else if (GENERATOR_TYPES.includes(effectType)) {
+      // An effect tile from the library (T-216): like the draft form, it covers the first
+      // surface (or the whole frame) for 5 s, or the show length when that is set.
+      const surface = p.surfaces[0] ?? null;
+      clip = {
+        id: newId("clp"),
+        asset_id: null,
+        generator: defaultGenerator(effectType),
+        surface_id: surface?.id ?? CANVAS_ID,
+        start_ms: Math.max(0, Math.round(xToMs(x, ppmRef.current))),
+        duration_ms: p.timeline.duration_ms > 0 ? p.timeline.duration_ms : DEFAULT_EFFECT_MS,
+        in_offset_ms: 0,
+        loop: true,
+        fit: defaultFit(
+          null,
+          surface ? surfaceAspect(surface) : p.projector.width / p.projector.height,
+        ),
+        opacity: 1,
+        fade_in_ms: 0,
+        fade_out_ms: 0,
+        blend: "normal",
+      };
+    }
+    if (!clip) return;
     update((d) => addClip(d, clip, row === 0 ? "new" : nTracks - row));
     onSelect([clip.id]);
   }
@@ -524,7 +639,7 @@ export default function Timeline({
       <div className={styles.toolbar}>
         <span className={styles.toolHint} id="timeline-hint">
           Drag a clip to move it, drag its edge to shorten it, double-click (or Enter) for its
-          settings. Click the ruler to move the play line.
+          settings; arrow keys move between clips. Click the ruler to move the play line.
         </span>
         <label className={styles.toolCheck}>
           <input
@@ -566,12 +681,17 @@ export default function Timeline({
         <div
           ref={contentRef}
           className={styles.content}
+          data-testid="timeline-content"
           style={{ width, height }}
           onPointerDown={onContentPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onDragOver={(e) => {
-            if (e.dataTransfer.types.includes(ASSET_DRAG_TYPE)) e.preventDefault();
+            if (
+              e.dataTransfer.types.includes(ASSET_DRAG_TYPE) ||
+              e.dataTransfer.types.includes(EFFECT_DRAG_TYPE)
+            )
+              e.preventDefault();
           }}
           onDrop={onDrop}
         >
@@ -604,11 +724,17 @@ export default function Timeline({
               const dur = g ? g.duration_ms : clip.duration_ms;
               const row = g ? g.row : rowOfTrack(ti);
               const asset = project.assets.find((a) => a.id === clip.asset_id);
+              // Roving tabindex: one Tab stop per layer row — the row's first clip by start
+              // time, or the selected one when the row has a selection.
+              const selectedInRow = track.clips.find((c) => selectedIds.includes(c.id));
+              const tabStopId =
+                (selectedInRow ?? [...track.clips].sort((a, b) => a.start_ms - b.start_ms)[0])
+                  ?.id ?? null;
               return (
                 <div
                   key={clip.id}
                   role="button"
-                  tabIndex={0}
+                  tabIndex={tabStopId === clip.id ? 0 : -1}
                   aria-label={`Clip ${clipLabel(project, clip)}`}
                   aria-pressed={selectedIds.includes(clip.id)}
                   data-clip-id={clip.id}

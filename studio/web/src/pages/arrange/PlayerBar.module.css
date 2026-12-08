@@ -1,0 +1,51 @@
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+/* T-219: at 996 px and up the controls row never wraps — the scrubber absorbs the width
+   (it grows on wide windows, shrinks to 4rem at the narrowest 3-column layout) instead
+   of dropping the time readout to a second row, which would grow the preview column and
+   push the timeline out of view. Below 996 px the page is the one-column stack and can
+   afford a taller bar, so the row wraps again (its controls cannot fit a phone). */
+.row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+@media (max-width: 995px) {
+  .row {
+    flex-wrap: wrap;
+  }
+}
+.play {
+  min-width: 7rem;
+  flex: 0 0 auto;
+  font-size: 1.05rem;
+}
+.row button,
+.row span {
+  flex: 0 0 auto;
+}
+.scrub {
+  flex: 1 1 8rem;
+  min-width: 4rem;
+  accent-color: var(--accent);
+}
+.time {
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+/* A failed mirror (for example the projector window closed mid-play) shows here, on its
+   own line below the controls row. */
+.note {
+  margin: 0;
+  color: var(--warn);
+}

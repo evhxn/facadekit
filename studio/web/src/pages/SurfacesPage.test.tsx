@@ -6,10 +6,11 @@ import type { Project } from "../api/types";
 import { useProjectStore } from "../state/projectStore";
 import SurfacesPage from "./SurfacesPage";
 
-const { projectorShow, projectorStatus, getVerification } = vi.hoisted(() => ({
+const { projectorShow, projectorStatus, getVerification, remoteInfo } = vi.hoisted(() => ({
   projectorShow: vi.fn(),
   projectorStatus: vi.fn(),
   getVerification: vi.fn(),
+  remoteInfo: vi.fn(),
 }));
 
 vi.mock("../api/client", async (orig) => ({
@@ -17,6 +18,7 @@ vi.mock("../api/client", async (orig) => ({
   projectorShow,
   projectorStatus,
   getVerification,
+  remoteInfo,
 }));
 
 import { ApiError } from "../api/client";
@@ -77,6 +79,17 @@ function renderPage() {
       </Routes>
     </MemoryRouter>,
   );
+}
+
+/** Opens the header's Display menu (once) and returns the two toggles it holds. */
+async function openDisplay() {
+  const button = await screen.findByRole("button", { name: /Display/ });
+  if (button.getAttribute("aria-expanded") !== "true") fireEvent.click(button);
+  return button;
+}
+async function outlinesToggle() {
+  await openDisplay();
+  return screen.getByLabelText(/Show outlines on projector/) as HTMLInputElement;
 }
 
 const quad = () => useProjectStore.getState().project!.surfaces[0]!.quad;
@@ -188,11 +201,54 @@ describe("SurfacesPage", () => {
     );
   });
 
+  it("keeps the display options behind one Display menu (T-225)", async () => {
+    projectorStatus.mockResolvedValue({ connected: false });
+    renderPage();
+    // Closed by default: no stray checkboxes or remote button in the header.
+    await screen.findByRole("button", { name: /Display/ });
+    expect(screen.queryByLabelText(/Show outlines on projector/)).toBeNull();
+    expect(screen.queryByLabelText(/Check on the house after Magic select/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Use phone as remote" })).toBeNull();
+
+    const outlines = await outlinesToggle();
+    const group = screen.getByRole("group", { name: "Display options" });
+    expect(group).toBeTruthy();
+    expect(outlines.checked).toBe(false);
+    fireEvent.click(outlines);
+    expect(outlines.checked).toBe(true);
+    fireEvent.click(outlines);
+    expect(outlines.checked).toBe(false);
+
+    const autoCheck = screen.getByLabelText(
+      /Check on the house after Magic select/,
+    ) as HTMLInputElement;
+    expect(autoCheck.checked).toBe(true);
+    fireEvent.click(autoCheck);
+    expect(autoCheck.checked).toBe(false);
+  });
+
+  it("Esc closes the Display menu; the phone remote opens from it (T-225)", async () => {
+    projectorStatus.mockResolvedValue({ connected: false });
+    remoteInfo.mockResolvedValue({ enabled: false, urls: [] });
+    renderPage();
+    const button = await openDisplay();
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("group", { name: "Display options" })).toBeNull();
+
+    await openDisplay();
+    fireEvent.click(screen.getByRole("button", { name: "Use phone as remote" }));
+    expect(await screen.findByRole("dialog", { name: "Use phone as remote" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Display options" })).toBeNull();
+    await act(async () => {});
+  });
+
   it("turns the toggle off when the projector is not connected", async () => {
     projectorStatus.mockResolvedValue({ connected: true });
     projectorShow.mockRejectedValue(new ApiError("PROJECTOR_NOT_CONNECTED", "no", 409));
     renderPage();
-    const toggle = (await screen.findByLabelText(/Show outlines on projector/)) as HTMLInputElement;
+    const toggle = await outlinesToggle();
     await waitFor(() => expect(toggle.checked).toBe(true));
     await waitFor(() => expect(toggle.checked).toBe(false));
     expect(screen.getByText(/Projector window is not open/)).toBeTruthy();

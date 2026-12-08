@@ -14,6 +14,8 @@ interface Upload {
 }
 
 export const ASSET_DRAG_TYPE = "application/x-facadekit-asset";
+/** Dragged effect tiles carry the generator type (T-216). */
+export const EFFECT_DRAG_TYPE = "application/x-facadekit-effect";
 
 export function formatDuration(ms: number | null): string {
   if (ms === null) return "";
@@ -94,7 +96,6 @@ export default function MediaLibrary({
 
   return (
     <section className={styles.library} aria-label="Media library">
-      <h2>Media</h2>
       <div
         className={`${styles.drop} ${dragOver ? styles.dragOver : ""}`}
         onDragOver={(e) => {

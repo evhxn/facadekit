@@ -2,119 +2,502 @@
   "solid": {
     "label": "Solid colour",
     "clamp": false,
-    "params": [{ "key": "color", "label": "Colour", "kind": "color", "def": "#ffffff" }]
+    "params": [
+      {
+        "key": "color",
+        "label": "Colour",
+        "kind": "color",
+        "def": "#ffffff",
+        "help": "The colour that fills the whole surface."
+      }
+    ]
   },
   "wash": {
     "label": "Colour wash",
     "clamp": false,
     "params": [
-      { "key": "color_a", "label": "Colour A", "kind": "color", "def": "#ff0000" },
-      { "key": "color_b", "label": "Colour B", "kind": "color", "def": "#0000ff" },
-      { "key": "period_s", "label": "Period (s)", "kind": "number", "def": 4, "step": 0.5, "min": 0.1 },
-      { "key": "angle_deg", "label": "Angle (deg)", "kind": "number", "def": 0, "step": 5 }
+      {
+        "key": "color_a",
+        "label": "Colour A",
+        "kind": "color",
+        "def": "#ff0000",
+        "help": "One of the two colours the surface fades between."
+      },
+      {
+        "key": "color_b",
+        "label": "Colour B",
+        "kind": "color",
+        "def": "#0000ff",
+        "help": "The other colour the surface fades between."
+      },
+      {
+        "key": "period_s",
+        "label": "Period (s)",
+        "kind": "number",
+        "def": 4,
+        "step": 0.5,
+        "min": 0.1,
+        "help": "How many seconds one full fade there and back takes. Higher is slower and calmer."
+      },
+      {
+        "key": "angle_deg",
+        "label": "Angle (deg)",
+        "kind": "number",
+        "def": 0,
+        "step": 5,
+        "help": "Which way the colours sweep across the surface, in degrees. 0 runs left to right, 90 runs top to bottom."
+      }
     ]
   },
   "outline": {
     "label": "Outline trace",
     "clamp": false,
     "params": [
-      { "key": "color", "label": "Colour", "kind": "color", "def": "#ffffff" },
-      { "key": "width", "label": "Width", "kind": "number", "def": 0.03, "step": 0.01, "min": 0 },
-      { "key": "speed", "label": "Speed (laps/s)", "kind": "number", "def": 0.5, "step": 0.1 },
-      { "key": "tail", "label": "Tail", "kind": "number", "def": 0.35, "step": 0.05, "min": 0 }
+      {
+        "key": "color",
+        "label": "Colour",
+        "kind": "color",
+        "def": "#ffffff",
+        "help": "The colour of the glowing line that runs around the edge of the surface."
+      },
+      {
+        "key": "width",
+        "label": "Width",
+        "kind": "number",
+        "def": 0.03,
+        "step": 0.01,
+        "min": 0,
+        "help": "How thick the line is. Higher is a bolder line."
+      },
+      {
+        "key": "speed",
+        "label": "Speed (laps/s)",
+        "kind": "number",
+        "def": 0.5,
+        "step": 0.1,
+        "help": "How many times the line goes all the way round each second. Higher is faster; below zero it runs the other way."
+      },
+      {
+        "key": "tail",
+        "label": "Tail",
+        "kind": "number",
+        "def": 0.35,
+        "step": 0.05,
+        "min": 0,
+        "help": "How long the fading trail behind the line is. Zero is a sharp dot; higher is a longer comet tail."
+      }
     ]
   },
   "strobe": {
     "label": "Strobe",
     "clamp": false,
     "params": [
-      { "key": "color", "label": "Colour", "kind": "color", "def": "#ffffff" },
-      { "key": "rate_hz", "label": "Rate (Hz)", "kind": "number", "def": 8, "step": 1, "min": 0 },
-      { "key": "duty", "label": "Duty", "kind": "number", "def": 0.5, "step": 0.05, "min": 0 }
+      {
+        "key": "color",
+        "label": "Colour",
+        "kind": "color",
+        "def": "#ffffff",
+        "help": "The colour of each flash."
+      },
+      {
+        "key": "rate_hz",
+        "label": "Rate (Hz)",
+        "kind": "number",
+        "def": 8,
+        "step": 1,
+        "min": 0,
+        "help": "How many flashes per second. Fast flashing can bother some people, so keep it low or warn your audience."
+      },
+      {
+        "key": "duty",
+        "label": "Duty",
+        "kind": "number",
+        "def": 0.5,
+        "step": 0.05,
+        "min": 0,
+        "help": "How much of each flash cycle is lit. 0.5 is on half the time; lower gives short blips, higher gives long glows with brief gaps."
+      }
     ]
   },
   "chase": {
     "label": "Marching border",
     "clamp": true,
     "params": [
-      { "key": "color", "label": "Colour", "kind": "color", "def": "#ffd040" },
-      { "key": "width", "label": "Width", "kind": "number", "def": 0.05, "step": 0.01, "min": 0.01, "max": 0.25 },
-      { "key": "dashes", "label": "Dashes", "kind": "number", "def": 16, "step": 1, "min": 2, "max": 64 },
-      { "key": "speed", "label": "Speed (dashes/s)", "kind": "number", "def": 2, "step": 0.5, "min": -10, "max": 10 }
+      {
+        "key": "color",
+        "label": "Colour",
+        "kind": "color",
+        "def": "#ffd040",
+        "help": "The colour of the dashes marching around the edge."
+      },
+      {
+        "key": "width",
+        "label": "Width",
+        "kind": "number",
+        "def": 0.05,
+        "step": 0.01,
+        "min": 0.01,
+        "max": 0.25,
+        "help": "How thick the border is. Higher is a bolder border."
+      },
+      {
+        "key": "dashes",
+        "label": "Dashes",
+        "kind": "number",
+        "def": 16,
+        "step": 1,
+        "min": 2,
+        "max": 64,
+        "help": "How many dashes fit round the edge. Higher is finer dashes, lower is chunky ones."
+      },
+      {
+        "key": "speed",
+        "label": "Speed (dashes/s)",
+        "kind": "number",
+        "def": 2,
+        "step": 0.5,
+        "min": -10,
+        "max": 10,
+        "help": "How fast the dashes march, in dashes per second. Below zero they march the other way."
+      }
     ]
   },
   "rings": {
     "label": "Pulsing rings",
     "clamp": true,
     "params": [
-      { "key": "color_a", "label": "Colour A", "kind": "color", "def": "#ff6a00" },
-      { "key": "color_b", "label": "Colour B", "kind": "color", "def": "#2a0050" },
-      { "key": "count", "label": "Rings", "kind": "number", "def": 4, "step": 0.5, "min": 0.5, "max": 20 },
-      { "key": "speed", "label": "Speed (rings/s)", "kind": "number", "def": 0.5, "step": 0.1, "min": -5, "max": 5 }
+      {
+        "key": "color_a",
+        "label": "Colour A",
+        "kind": "color",
+        "def": "#ff6a00",
+        "help": "The colour of the rings."
+      },
+      {
+        "key": "color_b",
+        "label": "Colour B",
+        "kind": "color",
+        "def": "#2a0050",
+        "help": "The colour between the rings."
+      },
+      {
+        "key": "count",
+        "label": "Rings",
+        "kind": "number",
+        "def": 4,
+        "step": 0.5,
+        "min": 0.5,
+        "max": 20,
+        "help": "How many rings are on the surface at once. Higher is a busier, tighter pattern."
+      },
+      {
+        "key": "speed",
+        "label": "Speed (rings/s)",
+        "kind": "number",
+        "def": 0.5,
+        "step": 0.1,
+        "min": -5,
+        "max": 5,
+        "help": "How fast the rings pulse outwards. Below zero they pull inwards instead."
+      }
     ]
   },
   "stars": {
     "label": "Starfield",
     "clamp": true,
     "params": [
-      { "key": "color", "label": "Colour", "kind": "color", "def": "#ffffff" },
-      { "key": "density", "label": "Density", "kind": "number", "def": 12, "step": 1, "min": 4, "max": 40 },
-      { "key": "size", "label": "Star size", "kind": "number", "def": 0.3, "step": 0.05, "min": 0.1, "max": 0.45 },
-      { "key": "twinkle_hz", "label": "Twinkle (Hz)", "kind": "number", "def": 0.5, "step": 0.1, "min": 0, "max": 2 },
-      { "key": "seed", "label": "Seed", "kind": "number", "def": 1, "step": 1, "min": 0, "max": 999999 }
+      {
+        "key": "color",
+        "label": "Colour",
+        "kind": "color",
+        "def": "#ffffff",
+        "help": "The colour of the stars."
+      },
+      {
+        "key": "density",
+        "label": "Density",
+        "kind": "number",
+        "def": 12,
+        "step": 1,
+        "min": 4,
+        "max": 40,
+        "help": "How many stars appear at once."
+      },
+      {
+        "key": "size",
+        "label": "Star size",
+        "kind": "number",
+        "def": 0.3,
+        "step": 0.05,
+        "min": 0.1,
+        "max": 0.45,
+        "help": "How big each star is. Higher is bigger stars."
+      },
+      {
+        "key": "twinkle_hz",
+        "label": "Twinkle (Hz)",
+        "kind": "number",
+        "def": 0.5,
+        "step": 0.1,
+        "min": 0,
+        "max": 2,
+        "help": "How fast the stars flash. Higher is busier; keep it low for a calm night."
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "kind": "number",
+        "def": 1,
+        "step": 1,
+        "min": 0,
+        "max": 999999,
+        "help": "Shuffles where the pattern starts. The same seed always gives the same picture; change it for a fresh look."
+      }
     ]
   },
   "snow": {
     "label": "Snowfall",
     "clamp": true,
     "params": [
-      { "key": "color", "label": "Colour", "kind": "color", "def": "#ffffff" },
-      { "key": "density", "label": "Density", "kind": "number", "def": 10, "step": 1, "min": 4, "max": 30 },
-      { "key": "size", "label": "Flake size", "kind": "number", "def": 0.3, "step": 0.05, "min": 0.1, "max": 0.45 },
-      { "key": "speed", "label": "Fall speed", "kind": "number", "def": 0.15, "step": 0.05, "min": 0, "max": 1 },
-      { "key": "drift", "label": "Drift", "kind": "number", "def": 0.4, "step": 0.1, "min": 0, "max": 1 },
-      { "key": "seed", "label": "Seed", "kind": "number", "def": 2, "step": 1, "min": 0, "max": 999999 }
+      {
+        "key": "color",
+        "label": "Colour",
+        "kind": "color",
+        "def": "#ffffff",
+        "help": "The colour of the snowflakes."
+      },
+      {
+        "key": "density",
+        "label": "Density",
+        "kind": "number",
+        "def": 10,
+        "step": 1,
+        "min": 4,
+        "max": 30,
+        "help": "How many flakes are falling at once."
+      },
+      {
+        "key": "size",
+        "label": "Flake size",
+        "kind": "number",
+        "def": 0.3,
+        "step": 0.05,
+        "min": 0.1,
+        "max": 0.45,
+        "help": "How big each flake is. Higher is bigger, softer flakes."
+      },
+      {
+        "key": "speed",
+        "label": "Fall speed",
+        "kind": "number",
+        "def": 0.15,
+        "step": 0.05,
+        "min": 0,
+        "max": 1,
+        "help": "How fast the flakes fall. Zero leaves them hanging in the air."
+      },
+      {
+        "key": "drift",
+        "label": "Drift",
+        "kind": "number",
+        "def": 0.4,
+        "step": 0.1,
+        "min": 0,
+        "max": 1,
+        "help": "How much the flakes sway sideways as they fall. Zero is straight down."
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "kind": "number",
+        "def": 2,
+        "step": 1,
+        "min": 0,
+        "max": 999999,
+        "help": "Shuffles where the flakes start. The same seed always gives the same picture; change it for a fresh look."
+      }
     ]
   },
   "sweep": {
     "label": "Light sweep",
     "clamp": true,
     "params": [
-      { "key": "color", "label": "Colour", "kind": "color", "def": "#ffffff" },
-      { "key": "width", "label": "Width", "kind": "number", "def": 0.15, "step": 0.05, "min": 0.02, "max": 1 },
-      { "key": "period_s", "label": "Period (s)", "kind": "number", "def": 3, "step": 0.5, "min": 0.5, "max": 60 },
-      { "key": "angle_deg", "label": "Angle (deg)", "kind": "number", "def": 0, "step": 15, "min": -360, "max": 360 }
+      {
+        "key": "color",
+        "label": "Colour",
+        "kind": "color",
+        "def": "#ffffff",
+        "help": "The colour of the moving band of light."
+      },
+      {
+        "key": "width",
+        "label": "Width",
+        "kind": "number",
+        "def": 0.15,
+        "step": 0.05,
+        "min": 0.02,
+        "max": 1,
+        "help": "How wide the band of light is. Higher is a broader, softer wash."
+      },
+      {
+        "key": "period_s",
+        "label": "Period (s)",
+        "kind": "number",
+        "def": 3,
+        "step": 0.5,
+        "min": 0.5,
+        "max": 60,
+        "help": "How many seconds the band takes to cross the surface. Higher is slower."
+      },
+      {
+        "key": "angle_deg",
+        "label": "Angle (deg)",
+        "kind": "number",
+        "def": 0,
+        "step": 15,
+        "min": -360,
+        "max": 360,
+        "help": "Which direction the band travels, in degrees. 0 runs left to right, 90 runs top to bottom."
+      }
     ]
   },
   "cycle": {
     "label": "Colour cycle",
     "clamp": true,
     "params": [
-      { "key": "period_s", "label": "Period (s)", "kind": "number", "def": 8, "step": 1, "min": 0.5, "max": 120 },
-      { "key": "spread", "label": "Spread", "kind": "number", "def": 0.5, "step": 0.1, "min": 0, "max": 3 },
-      { "key": "angle_deg", "label": "Angle (deg)", "kind": "number", "def": 0, "step": 15, "min": -360, "max": 360 },
-      { "key": "saturation", "label": "Saturation", "kind": "number", "def": 1, "step": 0.1, "min": 0, "max": 1 },
-      { "key": "brightness", "label": "Brightness", "kind": "number", "def": 1, "step": 0.1, "min": 0, "max": 1 }
+      {
+        "key": "period_s",
+        "label": "Period (s)",
+        "kind": "number",
+        "def": 8,
+        "step": 1,
+        "min": 0.5,
+        "max": 120,
+        "help": "How many seconds the colours take to go all the way round the rainbow. Higher is slower and calmer."
+      },
+      {
+        "key": "spread",
+        "label": "Spread",
+        "kind": "number",
+        "def": 0.5,
+        "step": 0.1,
+        "min": 0,
+        "max": 3,
+        "help": "How much the colour changes across the surface at one moment. Zero is one colour everywhere; higher shows more of the rainbow at once."
+      },
+      {
+        "key": "angle_deg",
+        "label": "Angle (deg)",
+        "kind": "number",
+        "def": 0,
+        "step": 15,
+        "min": -360,
+        "max": 360,
+        "help": "Which way the colour changes across the surface, in degrees. 0 runs left to right, 90 runs top to bottom."
+      },
+      {
+        "key": "saturation",
+        "label": "Saturation",
+        "kind": "number",
+        "def": 1,
+        "step": 0.1,
+        "min": 0,
+        "max": 1,
+        "help": "How rich the colours are. Zero is grey; one is full colour."
+      },
+      {
+        "key": "brightness",
+        "label": "Brightness",
+        "kind": "number",
+        "def": 1,
+        "step": 0.1,
+        "min": 0,
+        "max": 1,
+        "help": "How bright the colours are. Zero is black; one is full brightness."
+      }
     ]
   },
   "plasma": {
     "label": "Plasma waves",
     "clamp": true,
     "params": [
-      { "key": "color_a", "label": "Colour A", "kind": "color", "def": "#ff00aa" },
-      { "key": "color_b", "label": "Colour B", "kind": "color", "def": "#00e0ff" },
-      { "key": "scale", "label": "Scale", "kind": "number", "def": 3, "step": 0.5, "min": 0.5, "max": 10 },
-      { "key": "speed", "label": "Speed", "kind": "number", "def": 0.5, "step": 0.1, "min": 0, "max": 3 }
+      {
+        "key": "color_a",
+        "label": "Colour A",
+        "kind": "color",
+        "def": "#ff00aa",
+        "help": "One of the two colours that blend into each other."
+      },
+      {
+        "key": "color_b",
+        "label": "Colour B",
+        "kind": "color",
+        "def": "#00e0ff",
+        "help": "The other colour that blends in."
+      },
+      {
+        "key": "scale",
+        "label": "Scale",
+        "kind": "number",
+        "def": 3,
+        "step": 0.5,
+        "min": 0.5,
+        "max": 10,
+        "help": "How big the swirls are. Higher gives many small swirls; lower gives a few large ones."
+      },
+      {
+        "key": "speed",
+        "label": "Speed",
+        "kind": "number",
+        "def": 0.5,
+        "step": 0.1,
+        "min": 0,
+        "max": 3,
+        "help": "How fast the swirls move. Zero freezes them."
+      }
     ]
   },
   "flicker": {
     "label": "Gentle flicker",
     "clamp": true,
     "params": [
-      { "key": "color", "label": "Colour", "kind": "color", "def": "#ffb040" },
-      { "key": "rate_hz", "label": "Changes per second", "kind": "number", "def": 2, "step": 0.5, "min": 0.1, "max": 3 },
-      { "key": "depth", "label": "Depth", "kind": "number", "def": 0.6, "step": 0.1, "min": 0, "max": 1 },
-      { "key": "seed", "label": "Seed", "kind": "number", "def": 3, "step": 1, "min": 0, "max": 999999 }
+      {
+        "key": "color",
+        "label": "Colour",
+        "kind": "color",
+        "def": "#ffb040",
+        "help": "The colour of the glow, like a candle or fire."
+      },
+      {
+        "key": "rate_hz",
+        "label": "Changes per second",
+        "kind": "number",
+        "def": 2,
+        "step": 0.5,
+        "min": 0.1,
+        "max": 3,
+        "help": "How many times per second the glow changes. Keep it low for a gentle, calm flicker."
+      },
+      {
+        "key": "depth",
+        "label": "Depth",
+        "kind": "number",
+        "def": 0.6,
+        "step": 0.1,
+        "min": 0,
+        "max": 1,
+        "help": "How much the brightness dips. Zero is steady; one dips almost to dark."
+      },
+      {
+        "key": "seed",
+        "label": "Seed",
+        "kind": "number",
+        "def": 3,
+        "step": 1,
+        "min": 0,
+        "max": 999999,
+        "help": "Shuffles the flicker pattern. The same seed always gives the same picture; change it for a fresh look."
+      }
     ]
   }
 }

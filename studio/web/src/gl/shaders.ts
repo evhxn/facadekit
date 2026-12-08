@@ -3,7 +3,7 @@ import { GEN_GLSL } from "./generators";
 export const VERTEX_SRC = `#version 300 es
 in vec2 a_pos;
 in vec3 a_uvw;            // mesh path: (u, v, 1) / w
-uniform vec2 u_size;
+uniform vec2 u_size;        // project (projector) resolution in px, not the buffer size
 out vec2 v_pos;
 out vec3 v_uvw;
 void main() {
@@ -26,7 +26,7 @@ uniform float u_opacity;  // clip opacity * fade
 uniform vec2 u_featherUv; // feather width in uv units (0 = none)
 uniform sampler2D u_mask; // polygon mask (R8, half projector size)
 uniform float u_maskOn;   // 1 = multiply alpha by the mask, 0 = ignore
-uniform vec2 u_size;      // projector size in px
+uniform vec2 u_size;      // project (projector) resolution in px, not the buffer size
 out vec4 outColor;
 ${GEN_GLSL}
 void main() {

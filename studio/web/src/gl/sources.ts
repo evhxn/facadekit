@@ -26,11 +26,26 @@ export function clampVideoSeconds(sourceMs: number, durationMs: number | null): 
   return s;
 }
 
+/**
+ * Upload a video frame only when a frame is decodable (HAVE_CURRENT_DATA or better)
+ * and the element is not mid-seek: while seeking, the last uploaded frame is held so
+ * the preview never goes dark. Before the very first decoded frame this is false and
+ * nothing has been uploaded yet.
+ */
+export function shouldUpload(readyState: number, seeking: boolean): boolean {
+  return readyState >= 2 && !seeking;
+}
+
 export interface ClipTextureSource extends FrameSource {
   /** Called every render before texture(). */
   setPlaying(playing: boolean): void;
   /** Pause playback of sources that are not about to be used. */
   idle(): void;
+  /**
+   * Subscribe to "a new frame is available" notifications (a video finished
+   * seeking or loaded, an image finished loading). Returns an unsubscribe.
+   */
+  onFrame(cb: () => void): () => void;
   dispose(gl: WebGL2RenderingContext): void;
 }
 
@@ -58,6 +73,7 @@ export class ImageSource implements ClipTextureSource {
   private loaded = false;
   private uploaded = false;
   private disposed = false;
+  private frameCbs = new Set<() => void>();
 
   constructor(url: string) {
     this.img.crossOrigin = "anonymous";
@@ -66,12 +82,24 @@ export class ImageSource implements ClipTextureSource {
       this.width = this.img.naturalWidth;
       this.height = this.img.naturalHeight;
       this.loaded = true;
+      this.notifyFrame();
     };
     this.img.src = url;
   }
 
   setPlaying(): void {}
   idle(): void {}
+
+  onFrame(cb: () => void): () => void {
+    this.frameCbs.add(cb);
+    return () => {
+      this.frameCbs.delete(cb);
+    };
+  }
+
+  private notifyFrame(): void {
+    for (const cb of [...this.frameCbs]) cb();
+  }
 
   texture(gl: WebGL2RenderingContext): WebGLTexture | null {
     if (!this.loaded) return null;
@@ -88,6 +116,7 @@ export class ImageSource implements ClipTextureSource {
 
   dispose(gl: WebGL2RenderingContext): void {
     this.disposed = true;
+    this.frameCbs.clear();
     if (this.tex) gl.deleteTexture(this.tex);
     this.tex = null;
     this.img.onload = null;
@@ -101,17 +130,23 @@ export class VideoSource implements ClipTextureSource {
   private tex: WebGLTexture | null = null;
   private video: HTMLVideoElement;
   private playing = false;
+  private frameCbs = new Set<() => void>();
+  private onVideoFrame = () => this.notifyFrame();
 
   constructor(
     url: string,
     private durationMs: number | null,
+    video?: HTMLVideoElement,
   ) {
-    const v = document.createElement("video");
+    const v = video ?? document.createElement("video");
     v.muted = true;
     v.playsInline = true;
     v.preload = "auto";
     v.crossOrigin = "anonymous";
     v.src = url;
+    v.addEventListener("seeked", this.onVideoFrame);
+    v.addEventListener("loadeddata", this.onVideoFrame);
+    v.addEventListener("canplay", this.onVideoFrame);
     this.video = v;
   }
 
@@ -123,6 +158,17 @@ export class VideoSource implements ClipTextureSource {
     if (!this.video.paused) this.video.pause();
   }
 
+  onFrame(cb: () => void): () => void {
+    this.frameCbs.add(cb);
+    return () => {
+      this.frameCbs.delete(cb);
+    };
+  }
+
+  private notifyFrame(): void {
+    for (const cb of [...this.frameCbs]) cb();
+  }
+
   texture(gl: WebGL2RenderingContext, sourceMs: number): WebGLTexture | null {
     const v = this.video;
     const s = clampVideoSeconds(sourceMs, this.durationMs);
@@ -132,7 +178,9 @@ export class VideoSource implements ClipTextureSource {
     } else if (!v.paused) {
       v.pause();
     }
-    if (v.readyState < 2) return this.tex;
+    // Hold the last uploaded frame while seeking (and before the first decode):
+    // a seek in flight must not clear the preview.
+    if (!shouldUpload(v.readyState, v.seeking)) return this.tex;
     this.width = v.videoWidth;
     this.height = v.videoHeight;
     if (!this.tex) this.tex = makeTexture(gl);
@@ -144,9 +192,14 @@ export class VideoSource implements ClipTextureSource {
   }
 
   dispose(gl: WebGL2RenderingContext): void {
-    this.video.pause();
-    this.video.removeAttribute("src");
-    this.video.load();
+    const v = this.video;
+    v.removeEventListener("seeked", this.onVideoFrame);
+    v.removeEventListener("loadeddata", this.onVideoFrame);
+    v.removeEventListener("canplay", this.onVideoFrame);
+    this.frameCbs.clear();
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
     if (this.tex) gl.deleteTexture(this.tex);
     this.tex = null;
   }

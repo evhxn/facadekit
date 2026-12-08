@@ -48,6 +48,24 @@ export function fadeFactor(clip: Clip, tMs: number): number {
   return Math.max(0, fin) * Math.max(0, fout);
 }
 
+/**
+ * Centred viewport mapping the project (projector) resolution into a buffer of any size,
+ * uniform scale, no stretch. `u_size` must be the project resolution so geometry and mask
+ * UVs stay in projector pixels; only this viewport changes with the buffer. A buffer with a
+ * different aspect gets black letterbox bars instead of a silent zoom.
+ */
+export function mapViewport(
+  bufW: number,
+  bufH: number,
+  projW: number,
+  projH: number,
+): { x: number; y: number; w: number; h: number } {
+  const s = Math.min(bufW / projW, bufH / projH);
+  const w = Math.max(1, Math.round(projW * s));
+  const h = Math.max(1, Math.round(projH * s));
+  return { x: Math.round((bufW - w) / 2), y: Math.round((bufH - h) / 2), w, h };
+}
+
 export interface ClipUniforms {
   /** Inverse of quadHomography(1, 1, quad), row-major. */
   invH: Mat3;
@@ -115,13 +133,28 @@ const transpose = (m: Mat3): Float32Array =>
 interface Entry {
   assetId: string;
   source: ClipTextureSource;
+  /** Unsubscribes the source's onFrame callback. */
+  unsubFrame: () => void;
 }
 
 const LOOKAHEAD_MS = 2000;
 
+export interface CompositorOptions {
+  assetUrl: (assetId: string) => string;
+  /**
+   * Called (at most once per frame, after a source reports a new frame: a video
+   * finished seeking or an image finished loading) so the caller can re-render a
+   * paused preview. Invoked on the next animation frame; at once where there is
+   * no requestAnimationFrame.
+   */
+  onInvalidate?: () => void;
+  preserveDrawingBuffer?: boolean;
+}
+
 export class PreviewCompositor {
   private gl: WebGL2RenderingContext | null;
   private program: WebGLProgram | null = null;
+  private invalidQueued = false;
   private buffer: WebGLBuffer | null = null;
   private uvwBuffer: WebGLBuffer | null = null;
   private indexBuffer: WebGLBuffer | null = null;
@@ -134,7 +167,7 @@ export class PreviewCompositor {
 
   constructor(
     private canvas: HTMLCanvasElement,
-    private opts: { assetUrl: (assetId: string) => string; preserveDrawingBuffer?: boolean },
+    private opts: CompositorOptions,
   ) {
     this.gl = canvas.getContext("webgl2", {
       alpha: false,
@@ -218,7 +251,10 @@ export class PreviewCompositor {
         seen.add(clip.id);
         const existing = this.sources.get(clip.id);
         if (existing && existing.assetId === clip.asset_id) continue;
-        if (existing && gl) existing.source.dispose(gl);
+        if (existing) {
+          existing.unsubFrame();
+          if (gl) existing.source.dispose(gl);
+        }
         const asset = project.assets.find((a) => a.id === clip.asset_id);
         if (!asset || asset.kind === "audio") {
           this.sources.delete(clip.id);
@@ -227,15 +263,41 @@ export class PreviewCompositor {
         const url = this.opts.assetUrl(clip.asset_id);
         const source =
           asset.kind === "image" ? new ImageSource(url) : new VideoSource(url, asset.duration_ms);
-        this.sources.set(clip.id, { assetId: clip.asset_id, source });
+        this.sources.set(clip.id, {
+          assetId: clip.asset_id,
+          source,
+          // Re-render a paused preview once this source reports a new frame
+          // (a finished seek or a loaded image).
+          unsubFrame: source.onFrame(() => this.queueInvalidate()),
+        });
       }
     }
     for (const [id, entry] of this.sources) {
       if (!seen.has(id)) {
+        entry.unsubFrame();
         if (gl) entry.source.dispose(gl);
         this.sources.delete(id);
       }
     }
+  }
+
+  /**
+   * Coalesce source frame events into at most one onInvalidate per frame. Several
+   * sources firing in the same frame queue one render; with no requestAnimationFrame
+   * (unit tests) the callback runs at once.
+   */
+  private queueInvalidate(): void {
+    const cb = this.opts.onInvalidate;
+    if (!cb || this.invalidQueued) return;
+    if (typeof requestAnimationFrame !== "function") {
+      cb();
+      return;
+    }
+    this.invalidQueued = true;
+    requestAnimationFrame(() => {
+      this.invalidQueued = false;
+      cb();
+    });
   }
 
   /** Resolves once every image source has loaded (video sources are not awaited). */
@@ -258,10 +320,17 @@ export class PreviewCompositor {
     const gl = this.gl;
     const project = this.project;
     if (!gl || !this.program || !project) return;
-    const { width, height } = this.canvas;
-    gl.viewport(0, 0, width, height);
+    // Geometry and mask UVs are in projector pixels (T-218); the buffer may be any size.
+    // Clear the whole buffer, then map the project resolution onto it with a uniform scale.
+    const bufW = this.canvas.width;
+    const bufH = this.canvas.height;
+    const projW = project.projector.width;
+    const projH = project.projector.height;
+    gl.viewport(0, 0, bufW, bufH);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
+    const vp = mapViewport(bufW, bufH, projW, projH);
+    gl.viewport(vp.x, vp.y, vp.w, vp.h);
 
     const active = activeClips(project, tMs);
     const activeIds = new Set(active.map((c) => c.id));
@@ -280,7 +349,7 @@ export class PreviewCompositor {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.vertexAttrib3f(1, 0, 0, 1);
-    gl.uniform2f(this.loc.u_size!, width, height);
+    gl.uniform2f(this.loc.u_size!, projW, projH);
     gl.uniform1i(this.loc.u_tex!, 0);
     gl.uniform1i(this.loc.u_mask!, 1);
     const maskedIds = new Set<string>();
@@ -395,8 +464,11 @@ export class PreviewCompositor {
 
   dispose(): void {
     const gl = this.gl;
+    for (const e of this.sources.values()) {
+      e.unsubFrame();
+      if (gl) e.source.dispose(gl);
+    }
     if (gl) {
-      for (const e of this.sources.values()) e.source.dispose(gl);
       this.masks.dispose(gl);
       if (this.dummyMask) gl.deleteTexture(this.dummyMask);
       if (this.program) gl.deleteProgram(this.program);
@@ -404,6 +476,7 @@ export class PreviewCompositor {
       if (this.uvwBuffer) gl.deleteBuffer(this.uvwBuffer);
       if (this.indexBuffer) gl.deleteBuffer(this.indexBuffer);
     }
+    this.invalidQueued = false;
     this.sources.clear();
     this.program = null;
     this.buffer = null;
@@ -415,72 +488,163 @@ export class PreviewCompositor {
   }
 }
 
-/** Live renderer for the projector window: own canvas above the 2D one, rAF loop. */
+/**
+ * Live renderer for the projector window: one canvas above the 2D one, one GL context,
+ * rAF loop. A repeated `start()` for the same parent reuses the compositor and its
+ * preserved last frame instead of blacking out (T-217); `stop()` pauses the sources but
+ * keeps the canvas for an instant restart. The live canvas is hidden until the first
+ * frame of a loaded project has rendered, so a window whose project never loads keeps
+ * the 2D "Live preview" placeholder beneath it rather than a black flash.
+ */
 export function createLiveRenderer(): LiveRenderer {
   let canvas: HTMLCanvasElement | null = null;
+  let parent: ParentNode | null = null;
   let compositor: PreviewCompositor | null = null;
   let raf = 0;
+  let running = false;
   let generation = 0;
+  let currentProject = "";
+  let requestedProjectId = "";
+  let loadedProjectId = "";
   let loadedRevision = -1;
   let requestedRevision = -1;
+  /** A project is currently loaded into the compositor. */
+  let hasProject = false;
+  /** The live buffer shows a frame of a loaded project (visibility gate). */
+  let everRendered = false;
+  let projectCb: ((p: Project) => void) | null = null;
   let anchor = { tMs: 0, at: 0, playing: false };
+
+  const scheduleFrame = (fn: () => void): void => {
+    raf =
+      typeof requestAnimationFrame === "function"
+        ? requestAnimationFrame(fn)
+        : (setTimeout(fn, 16) as unknown as number);
+  };
+  const cancelFrame = (): void => {
+    if (raf === 0) return;
+    if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(raf);
+    else clearTimeout(raf as unknown as ReturnType<typeof setTimeout>);
+    raf = 0;
+  };
 
   const load = (projectId: string, gen: number) => {
     void getProject(projectId)
       .then((p) => {
-        if (gen !== generation || !canvas || !compositor) return;
+        // A newer start() or a teardown invalidated this fetch; do not apply it.
+        if (gen !== generation || requestedProjectId !== projectId || !compositor) return;
+        loadedProjectId = p.id;
         loadedRevision = p.revision;
-        canvas.width = p.projector.width;
-        canvas.height = p.projector.height;
+        hasProject = true;
+        // The buffer stays at the window size; the viewport in render() maps the project
+        // onto it (T-218).
         compositor.setProject(p);
+        projectCb?.(p);
       })
       .catch(() => undefined);
   };
 
-  const teardown = () => {
+  const reset = (): void => {
     generation++;
-    cancelAnimationFrame(raf);
+    running = false;
+    cancelFrame();
     compositor?.dispose();
     canvas?.remove();
     compositor = null;
     canvas = null;
+    parent = null;
+    currentProject = "";
+    requestedProjectId = "";
+    loadedProjectId = "";
     loadedRevision = -1;
     requestedRevision = -1;
+    hasProject = false;
+    everRendered = false;
   };
-
-  let currentProject = "";
 
   return {
     start(projectId, base) {
-      teardown();
+      const p = base.parentElement ?? document.body;
+      // One canvas and one GL context per parent: reuse when possible so a re-asserted
+      // show keeps the preserved buffer; otherwise build fresh.
+      if (canvas === null || compositor === null || parent !== p || !canvas.isConnected) {
+        reset();
+        const c = document.createElement("canvas");
+        c.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;background:#000";
+        p.appendChild(c);
+        canvas = c;
+        parent = p;
+        compositor = new PreviewCompositor(c, {
+          // Reads the live project id: the compositor is reused across projects.
+          assetUrl: (aid) => apiAssetUrl(currentProject, aid),
+          // Keep the last frame across re-asserted shows and project reloads.
+          preserveDrawingBuffer: true,
+        });
+      }
       currentProject = projectId;
-      const c = document.createElement("canvas");
-      c.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;background:#000";
-      c.width = base.width;
-      c.height = base.height;
-      (base.parentElement ?? document.body).appendChild(c);
-      canvas = c;
-      compositor = new PreviewCompositor(c, {
-        assetUrl: (aid) => apiAssetUrl(projectId, aid),
-      });
+      requestedProjectId = projectId;
+      // A re-asserted show of the already-loaded project needs no re-fetch; the rAF
+      // loop keeps rendering it. Any assignment to canvas.width would clear the
+      // buffer, so only resize when the window size actually changed.
+      if (loadedProjectId !== projectId || loadedRevision < 0) {
+        requestedRevision = -1;
+        load(projectId, generation);
+      }
+      if (canvas.width !== base.width || canvas.height !== base.height) {
+        canvas.width = base.width;
+        canvas.height = base.height;
+      }
+      // Until the first frame of a loaded project has rendered, show the 2D
+      // placeholder beneath instead of an empty buffer.
+      canvas.style.visibility = everRendered ? "visible" : "hidden";
       anchor = { tMs: 0, at: performance.now(), playing: false };
-      load(projectId, generation);
-      const loop = () => {
-        const t = anchor.playing ? anchor.tMs + (performance.now() - anchor.at) : anchor.tMs;
-        compositor?.render(t, anchor.playing);
-        raf = requestAnimationFrame(loop);
-      };
-      raf = requestAnimationFrame(loop);
+      if (!running) {
+        running = true;
+        const loop = () => {
+          if (!running || !canvas) return;
+          const dpr = window.devicePixelRatio || 1;
+          const w = Math.round(canvas.clientWidth * dpr);
+          const h = Math.round(canvas.clientHeight * dpr);
+          if (w > 0 && h > 0 && (canvas.width !== w || canvas.height !== h)) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+          const t = anchor.playing ? anchor.tMs + (performance.now() - anchor.at) : anchor.tMs;
+          compositor?.render(t, anchor.playing);
+          if (hasProject && !everRendered) {
+            everRendered = true;
+            canvas.style.visibility = "visible";
+          }
+          scheduleFrame(loop);
+        };
+        scheduleFrame(loop);
+      }
     },
     transport(msg: TransportMessage) {
       anchor = { tMs: msg.t_ms, at: performance.now(), playing: msg.playing };
-      if (msg.revision !== loadedRevision && msg.revision !== requestedRevision && compositor) {
+      if (
+        msg.revision !== loadedRevision &&
+        msg.revision !== requestedRevision &&
+        compositor
+      ) {
         requestedRevision = msg.revision;
         load(currentProject, generation);
       }
     },
     stop() {
-      teardown();
+      // Pause but keep the canvas and GL context: the next start() restarts instantly
+      // on the preserved buffer.
+      generation++;
+      running = false;
+      cancelFrame();
+      compositor?.render(anchor.tMs, false);
+      if (canvas) canvas.style.visibility = "hidden";
+    },
+    onProject(cb) {
+      projectCb = cb;
+      return () => {
+        if (projectCb === cb) projectCb = null;
+      };
     },
   };
 }

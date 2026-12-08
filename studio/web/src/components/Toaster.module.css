@@ -1,10 +1,14 @@
+/* T-221 (docs/21 N3): bottom-centre was exactly over the timeline on Arrange — where
+   the user's attention is the moment "Imported …" / "Clip added …" fire — and over the
+   main content on the other pages. Bottom-right is the least-worked-in corner: on
+   Arrange the inspector column ends well above the viewport bottom, and a narrower
+   stack covers less of whatever sits behind it. */
 .region {
   position: fixed;
-  left: 50%;
+  right: var(--space-4);
   bottom: var(--space-4);
-  transform: translateX(-50%);
   z-index: 50;
-  width: min(32rem, calc(100vw - 2 * var(--space-4)));
+  width: min(24rem, calc(100vw - 2 * var(--space-4)));
   pointer-events: none;
 }
 .stack {

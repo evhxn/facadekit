@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeProject } from "../api/client.test";
@@ -111,7 +111,7 @@ describe("PublishPage", () => {
     api.startRender.mockResolvedValue({ job_id: "j1" });
     waitForJob.mockResolvedValue(job({ result: { render_id: "r2" } }));
     renderPage();
-    await screen.findByText("old.mp4");
+    await screen.findByRole("list", { name: "Renders" });
     api.listRenders.mockResolvedValue([r2, r1]);
     fireEvent.click(screen.getByText("Render show"));
     await waitFor(() =>
@@ -123,8 +123,29 @@ describe("PublishPage", () => {
     );
     expect(saveNow).toHaveBeenCalled();
     await waitFor(() => expect(api.listRenders).toHaveBeenCalledTimes(2));
-    const radio = await screen.findByLabelText("Publish new.mp4");
-    await waitFor(() => expect((radio as HTMLInputElement).checked).toBe(true));
+    const radios = await screen.findAllByRole("radio");
+    expect(radios).toHaveLength(2);
+    await waitFor(() => expect((radios[0] as HTMLInputElement).checked).toBe(true));
+    expect((radios[1] as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("lists renders by date with a visible Send this one label, not the file name (T-223)", async () => {
+    api.listRenders.mockResolvedValue([r2, r1]);
+    renderPage();
+    const list = await screen.findByRole("list", { name: "Renders" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.textContent).not.toMatch(/rnd_|\.mp4/);
+      expect(row.textContent).toContain("Send this one");
+      expect(row.textContent).toContain("Made ");
+    }
+    // The file name stays reachable for support, as the row's tooltip.
+    expect(rows[0]!.getAttribute("title")).toBe("new.mp4");
+    expect(rows[1]!.getAttribute("title")).toBe("old.mp4");
+    // The radio's accessible name carries the visible label and the date.
+    const radio = within(rows[0]!).getByRole("radio", { name: /Send this one.*Made/ });
+    expect(radio.getAttribute("aria-label")).toBeNull();
   });
 
   it("shows an error banner for FFMPEG_FAILED", async () => {
@@ -133,14 +154,14 @@ describe("PublishPage", () => {
       job({ state: "failed", error: { code: "FFMPEG_FAILED", message: "ffmpeg broke" } }),
     );
     renderPage();
-    await screen.findByText("old.mp4");
+    await screen.findByRole("list", { name: "Renders" });
     fireEvent.click(screen.getByText("Render show"));
     expect((await screen.findByRole("alert")).textContent).toContain("ffmpeg broke");
   });
 
   it("strips the scheme when probing and gates Send on ok", async () => {
     renderPage();
-    await screen.findByText("old.mp4");
+    await screen.findByRole("list", { name: "Renders" });
     expect(screen.getByText("Type the FPP address above and press Connect first.")).toBeTruthy();
     await connect(false);
     expect(await screen.findByText("FPP 9.4 is too old…")).toBeTruthy();
@@ -158,7 +179,7 @@ describe("PublishPage", () => {
       job({ kind: "publish", result: { media_name: "m", playlist_name: "P", started: true } }),
     );
     renderPage();
-    await screen.findByText("old.mp4");
+    await screen.findByRole("list", { name: "Renders" });
     await connect();
     await screen.findByText("Connected to FPP 9.4");
     fireEvent.click(screen.getByText("Send to FPP"));
@@ -207,7 +228,7 @@ describe("PublishPage", () => {
       job({ kind: "publish", result: { media_name: "m", playlist_name: "P", started: true } }),
     );
     renderPage();
-    await screen.findByText("old.mp4");
+    await screen.findByRole("list", { name: "Renders" });
     await connect();
     await screen.findByText("Left: Off");
     expect((screen.getByLabelText("Switch the projectors on") as HTMLInputElement).checked).toBe(
@@ -231,7 +252,7 @@ describe("PublishPage", () => {
       .mockResolvedValueOnce(job({ result: { render_id: "ra" } }))
       .mockResolvedValueOnce(job({ kind: "publish", result: {} }));
     renderPage();
-    await screen.findByText("old.mp4");
+    await screen.findByRole("list", { name: "Renders" });
     await connect();
     await screen.findByText("Connected to FPP 9.4");
     fireEvent.click(screen.getByText("Render and send alignment check"));
@@ -255,7 +276,7 @@ describe("PublishPage", () => {
     api.publish.mockResolvedValue({ job_id: "j2" });
     waitForJob.mockResolvedValue(job({ kind: "publish", result: {} }));
     renderPage();
-    await screen.findByText("old.mp4");
+    await screen.findByRole("list", { name: "Renders" });
     await connect();
     await screen.findByRole("option", { name: "b.fseq" });
     expect(api.fppSequences).toHaveBeenCalledWith("fpp.local");
@@ -284,7 +305,7 @@ describe("PublishPage", () => {
     waitForJob.mockResolvedValue(job({ result: { render_id: "r3" } }));
     api.listRenders.mockResolvedValueOnce([r1]).mockResolvedValue([{ ...r1, render_id: "r3" }]);
     renderPage();
-    await screen.findByText("old.mp4");
+    await screen.findByRole("list", { name: "Renders" });
     await connect();
     await screen.findByRole("option", { name: "A.fseq" });
     fireEvent.change(screen.getByLabelText(/Play together with a light sequence/), {

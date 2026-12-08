@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ApiError, createProject, deleteProject, listProjects } from "../api/client";
 import { userMessage } from "../api/errors";
 import type { ProjectSummary } from "../api/types";
+import Dialog from "../components/Dialog";
 import ErrorBanner from "../components/ErrorBanner";
 import WelcomeGuide from "../components/WelcomeGuide";
 import styles from "./ProjectsPage.module.css";
@@ -24,6 +25,7 @@ export default function ProjectsPage() {
   const [customW, setCustomW] = useState("1920");
   const [customH, setCustomH] = useState("1080");
   const [busy, setBusy] = useState(false);
+  const [toDelete, setToDelete] = useState<ProjectSummary | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -43,7 +45,7 @@ export default function ProjectsPage() {
   }, [refresh]);
 
   const onDelete = async (p: ProjectSummary) => {
-    if (!window.confirm(`Delete "${p.name}"? This cannot be undone.`)) return;
+    setToDelete(null);
     try {
       await deleteProject(p.id);
       await refresh();
@@ -139,7 +141,7 @@ export default function ProjectsPage() {
                   <button type="button" onClick={() => navigate(`/p/${p.id}/setup`)}>
                     Set up
                   </button>
-                  <button type="button" onClick={() => void onDelete(p)} className="danger">
+                  <button type="button" onClick={() => setToDelete(p)} className="danger">
                     Delete
                   </button>
                 </span>
@@ -203,6 +205,22 @@ export default function ProjectsPage() {
         </form>
       </div>
       <TrySample />
+      {toDelete ? (
+        <Dialog title="Delete this project?" onClose={() => setToDelete(null)}>
+          <p>
+            Delete &ldquo;{toDelete.name}&rdquo;? Its scan, surfaces and show are removed. This
+            cannot be undone.
+          </p>
+          <div className={styles.confirmActions}>
+            <button type="button" onClick={() => setToDelete(null)}>
+              Cancel
+            </button>
+            <button type="button" className="danger" onClick={() => void onDelete(toDelete)}>
+              Delete
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
     </main>
   );
 }

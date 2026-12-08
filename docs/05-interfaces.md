@@ -696,7 +696,7 @@ Server → client JSON messages only:
 
 ### 9.2 `/ws/projector` (projector page)
 
-Only one projector page may be connected; a second connection replaces the first (the first receives close code 4000).
+Only one projector page may be connected; a second connection replaces the first (the first receives close code 4000). On `hello` the hub re-sends the current displayable message to that window, no ack; for `compositor` it then re-sends the last `transport` (position advanced if it was playing).
 
 Client → server:
 

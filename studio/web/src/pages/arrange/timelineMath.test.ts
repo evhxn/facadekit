@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { msToX, rulerTicks, snap, xToMs } from "./timelineMath";
+import {
+  fitPpm,
+  MAX_PX_PER_SEC,
+  MIN_PX_PER_SEC,
+  msToX,
+  rulerTicks,
+  snap,
+  xToMs,
+} from "./timelineMath";
 
 describe("timelineMath", () => {
   it("snap picks the nearest candidate within tolerance", () => {
@@ -24,5 +32,14 @@ describe("timelineMath", () => {
     expect(ticks[1]!.ms).toBe(2000);
     expect(ticks.every((t) => t.ms <= 30000)).toBe(true);
     expect(rulerTicks(5000, 9000, 0.05)[0]!.ms).toBe(4000);
+  });
+
+  it("fitPpm fills the panel exactly, within the zoom limits (T-224)", () => {
+    expect(fitPpm(12000, 870)).toBeCloseTo(72.5, 5);
+    expect(fitPpm(1000, 10000)).toBe(MAX_PX_PER_SEC);
+    expect(fitPpm(1000, 10)).toBe(MIN_PX_PER_SEC);
+    expect(fitPpm(60000, 870)).toBeCloseTo(14.5, 5);
+    expect(fitPpm(0, 870)).toBe(MIN_PX_PER_SEC);
+    expect(fitPpm(12000, 0)).toBe(MIN_PX_PER_SEC);
   });
 });

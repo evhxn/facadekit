@@ -227,8 +227,31 @@ test("from no project to a finished scan", async ({ page }, info) => {
   await check(page);
   // The timeline is on screen without scrolling at desktop and laptop sizes.
   if (who !== "phone") {
+    // T-215: at 1024 x 700 no column of the Arrange grid is horizontally clipped. The document
+    // check above cannot see a column whose own overflow is clipped, so measure each one.
+    if (who === "laptop") {
+      const clipped = await page.evaluate(() => {
+        const grid = document.querySelector('[data-testid="arrange-page"]');
+        if (!grid) return 1 << 30;
+        return Array.from(grid.children).reduce(
+          (max, el) =>
+            Math.max(max, (el as HTMLElement).scrollWidth - (el as HTMLElement).clientWidth),
+          0,
+        );
+      });
+      expect(clipped).toBeLessThanOrEqual(1);
+      // T-219: the library (Media/Effects tabs) stays beside the preview at 1024 x 700,
+      // not below the timeline: its bottom edge must be above the fold (same one-sided
+      // pattern as the zoom-group check; the layout truly fits, so it passes at scroll 0).
+      const tablist = await page.getByRole("tablist", { name: "Library" }).boundingBox();
+      expect(tablist && tablist.y + tablist.height).toBeLessThan(page.viewportSize()!.height);
+    }
     const box = await page.getByRole("group", { name: "Timeline zoom" }).boundingBox();
     expect(box && box.y + box.height).toBeLessThan(page.viewportSize()!.height);
+    // T-214: with a clip selected (the clip form is open), the top of the timeline is
+    // inside the viewport (the desktop runs at 1280 x 720, the laptop at 1024 x 700).
+    expect(box && box.y).toBeLessThan(page.viewportSize()!.height);
+    await shot(page, who, "11a-arrange-timeline");
   }
   // Remove the clip, then bring it back from the toast.
   await page.getByRole("button", { name: "Remove clip" }).click();
@@ -277,8 +300,17 @@ test("sample project from Projects to a finished render, no hardware", async ({ 
     .getByRole("button", { name: /Effect: Starfield/ })
     .first()
     .click();
-  await expect(page.getByLabel("Seed")).toBeVisible();
+  await expect(page.getByLabel("Seed", { exact: true })).toBeVisible();
   await shot(page, who, "21b-sample-effect");
+  await check(page);
+  // The Effects tab (T-216): all 12 tiles with their offscreen-rendered stills.
+  await page.getByRole("tab", { name: "Effects" }).click();
+  const effectTiles = page.getByRole("button", { name: /Add .* effect/ });
+  await expect(effectTiles).toHaveCount(12);
+  // The 12 stills render one at a time into the shared offscreen buffer; wait for the
+  // last tile's picture before photographing.
+  await expect(effectTiles.last().locator("img")).toHaveAttribute("src", /^data:/);
+  await shot(page, who, "21c-sample-effects");
   await check(page);
 
   await page.getByRole("link", { name: "Publish →" }).click();

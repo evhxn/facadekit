@@ -10,12 +10,17 @@ declare global {
   }
 }
 
-/** Dev-only page used by the Playwright parity test: renders one frame at the exact projector size. */
+/**
+ * Dev-only page used by the Playwright parity test: renders one frame. The buffer is the
+ * project resolution times `scale` (default 1) so the production (half-size) buffer can be
+ * parity-checked too.
+ */
 export default function DevParityPage() {
   const [params] = useSearchParams();
   const ref = useRef<HTMLCanvasElement>(null);
   const projectId = params.get("project") ?? "";
   const tMs = Number(params.get("t") ?? "0");
+  const scale = Math.min(1, Math.max(0.1, Number(params.get("scale") ?? "1")));
 
   useEffect(() => {
     const canvas = ref.current;
@@ -28,10 +33,12 @@ export default function DevParityPage() {
         const project = await getProject(projectId);
         if (cancelled) return;
         const { width, height } = project.projector;
-        canvas.width = width;
-        canvas.height = height;
-        canvas.style.width = `${width}px`;
-        canvas.style.height = `${height}px`;
+        const w = Math.max(1, Math.round(width * scale));
+        const h = Math.max(1, Math.round(height * scale));
+        canvas.width = w;
+        canvas.height = h;
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
         compositor = new PreviewCompositor(canvas, {
           assetUrl: (aid) => assetUrl(projectId, aid),
           preserveDrawingBuffer: true,
@@ -49,7 +56,7 @@ export default function DevParityPage() {
       cancelled = true;
       compositor?.dispose();
     };
-  }, [projectId, tMs]);
+  }, [projectId, tMs, scale]);
 
   return <canvas id="parity-canvas" ref={ref} style={{ display: "block" }} />;
 }

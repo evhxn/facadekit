@@ -76,6 +76,18 @@ You should see: the camera picture in Setup. If the message says the Mac does no
 
 You should see: the scan start without this message.
 
+Once a show is on the projector window, the window can also show a note in its top right corner for 5 seconds: "Window W×H — projector W×H. Go fullscreen on the projector for an exact picture." It means the window has a different number of pixels than the project. The picture is letterboxed (black bars at the sides or top), never stretched or zoomed, so its shape stays right but it is not pixel-exact. The note comes back each time a show starts on the window and each time the window changes size. To make it go away, drag the window onto the projector and click it to go fullscreen (see [quick start, step 4](quick-start.md#4-open-the-projector-window)).
+
+If you refresh or reopen the projector window, it comes back showing the current show, on the frame where you paused.
+
+## The preview is black
+
+**Cause:** In **Arrange**, the playhead is on a moment where no clip plays, so the picture is black on purpose. The preview says "Nothing plays at 0:07.0." (with the time of the playhead), or "Add a clip to preview it here." if the timeline has no clips. This is not a fault.
+
+**Fix:** Drag the slider under the preview (the scrubber) to a time where a clip plays, or press **Back to start**. If the timeline is empty, press **Add clip**.
+
+You should see: the clip's picture in the preview. When you pause on a clip, after a moment the preview swaps to the exact frame the finished video will show, and a **Final quality** badge appears. While the show plays, a quicker preview is shown instead. If the badge says "Exact frame unavailable", only the extra-sharp still failed. The live preview is still right.
+
 ## How to copy diagnostic information, and where the log is
 
 When you ask for help, send the diagnostic information.

@@ -111,10 +111,54 @@ Tracks A, B and C share no files. Track D touches `api/app.py` and `api/deps.py`
 
 Conflict notes: T-101, T-109 and T-111 all edit `gl/compositor.ts` and add scenes to `e2e/scenes.ts`; do them in the order 101 → 109 → 111. T-102, T-103 and T-105 all edit the timeline component; do them in order. T-104 and T-106 both create or extend `api/routes_ai.py`.
 
+## v1.2 Arrange player (owner request 2026-11-29)
+
+| Order | Ticket | Title | Model | Depends on |
+|---|---|---|---|---|
+| 1 | T-218 | Preview and live renderer frame the whole projector picture (2x-zoom root fix) | S | 034 |
+| 1 | T-210 | Preview repaints after a video seek and holds the last frame | S | 034 |
+| 1 | T-212 | Sensible default fit, and say when a clip is cropped | S | 034 |
+| 2 | T-211 | "Final quality" still: smooth swap, visible failure, same framing | S | 210 |
+| 3 | T-213 | Remove "Show on house"; mirror to the projector from the player | S | 210, 211 |
+| 4 | T-214 | Arrange layout: big preview, transport bar with scrubber, timeline in view | S | 213 |
+| 4 | T-217 | Projector window: re-assert on reconnect, keep last frame, flag non-exact window | S | 213, 218 |
+| 5 | T-215 | Clip inspector in tabs; keyboard access to timeline clips | S | 212, 214 |
+| 5 | T-216 | Effects browser with live thumbnails | S | 109, 214, 218 |
+
+Owner decisions (both confirmed 2026-11-29): **D-1** (T-213) fully automatic with no control at all — play/pause and page lifecycle only, no chip; **D-2** (T-212) as recommended: Fill only when the picture and surface shapes are within 15 %, otherwise Fit.
+
+Conflict notes: T-210, T-211, T-213 and T-214 all edit `pages/arrange/PreviewPane.tsx`; do them in that order. T-212 and T-215 both edit `ClipForm.tsx` and `ArrangePage.tsx`; do 212 first. T-214, T-215 and T-216 all edit `ArrangePage.tsx` and its CSS. T-218 and T-210 both touch `gl/compositor.ts` (T-218 = the `render()` header, T-210 = sources and the invalidate hook); land T-218 first. T-216's thumbnails are only correctly framed once T-218 is in. The "Show on house" behaviour specified in T-034 is replaced by T-213.
+
+## v1.3 Arrange polish (owner request 2026-12-02; docs/21 exit review findings N1–N9)
+
+| Order | Ticket | Title | Model | Depends on |
+|---|---|---|---|---|
+| 1 | T-219 | Arrange on laptop: keep the library beside the preview; Effects tab in the walkthrough (N2, N9) | S | 216 |
+| 2 | T-220 | Preview explains the dark frame (N1) | S | 218 |
+| 3 | T-221 | Toasts: bottom-right, narrower (N3) | H | – |
+| 4 | T-222 | Plain-words help for every effect parameter (N4) | S | 216 |
+| 5 | T-223 | Publish render list by name; in-app project delete confirmation (N7, 19 P4) | S | – |
+| 6 | T-224 | Arrange details: one library heading; auto-fit short shows (N5, N6) | S | 215, 216 |
+| 7 | T-225 | Surfaces: one tool row at narrow widths (19 S8/S9) | S | – |
+| 8 | T-226 | Small follow-ups: drop uses the smart fit; Play cannot start the house twice | S | 212, 213 |
+
+Conflict notes: T-219 (CSS + walkthrough spec), T-220 (PreviewPane) and T-224 (arrange sub-components + timelineMath) all touch the Arrange area but share no files — they can run in parallel. The walkthrough spec is edited by T-219 only. T-221 is the only Haiku ticket and touches one CSS file.
+
+## v1.4 follow-ups (gaps recorded by the v1.2 and v1.3 builds)
+
+| Order | Ticket | Title | Model | Depends on |
+|---|---|---|---|---|
+| 1 | T-227 | Projector window lands on the paused frame after a refresh (backend remembers the transport) | S | 213, 217 |
+| 2 | T-228 | User guide and status doc catch up with the v1.2 / v1.3 Arrange screen | H | 226, 227 |
+
+T-227 touches `api/ws.py` and one line of `docs/05-interfaces.md` (flag it in the commit). T-228 is docs only and must come after T-227 so the guide describes the paused-frame behaviour as built.
+
+Not ticketed (owner decision): making the backend `ClipSource` scale-invariant so the half-resolution parity runs can return to the 0.5 % limit (T-218 entry in `tasks/BLOCKERS.md`).
+
 ## v2 and later (not ticketed)
 
 Scope is in `docs/03-roadmap.md` §3–4: FPP script plugin, Pi-attached camera, audience-view correction, two projectors with blending, automatic surface detection, auto-sequencing, BYO-key generative content, phone as camera, projector power control, HEVC/60 fps presets. They are deliberately not broken into tickets: each depends on field results from the MVP and v1 (spikes S-2, S-5, S-8 in particular). Write those tickets after the v1 exit review.
 
 ## Counts
 
-MVP: 38 tickets (8 Haiku, 30 Sonnet, 2 of them flagged). v1: 17 tickets (4 Haiku, 13 Sonnet, 2 flagged).
+MVP: 38 tickets (8 Haiku, 30 Sonnet, 2 of them flagged). v1: 17 tickets (4 Haiku, 13 Sonnet, 2 flagged). v1.2: 9 tickets (9 Sonnet, all landed 2026-12-02). v1.3: 8 tickets (1 Haiku, 7 Sonnet). v1.4: 2 tickets (1 Haiku, 1 Sonnet).

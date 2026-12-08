@@ -1,23 +1,53 @@
 /*
- * Preview and timeline first: they are what you look at and work in. The clip list and the
- * clip settings sit in a column on the right, spanning both rows so a long form never pushes
- * the timeline down. Media is a narrow column on the left.
+ * Preview and timeline first: they are what you look at and work in. The clip inspector sits in
+ * a column on the right, spanning both rows; the compact one-row Show bar rides just above the
+ * timeline in the main column (it must stay one row: it cannot afford the height in a 700 px
+ * tall laptop viewport, where the preview stage sets the row). Media is a narrow column on the
+ * left.
  */
 .page {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) 360px;
+  /* T-214: the media column yields 40 px to the main column so the preview can be bigger. */
+  grid-template-columns: 180px minmax(0, 1fr) 360px;
   grid-template-rows: auto 1fr;
   grid-template-areas:
     "library preview centre"
     "strip strip centre";
-  gap: 16px;
+  /* 8 px row gap (T-215): the one-row Show bar plus the timeline must fit above the fold in
+     the 700 px tall laptop viewport; 16 px rows were 8 px too tall there. Column gap is 16. */
+  gap: 8px 16px;
   align-items: start;
 }
 .library {
   grid-area: library;
   min-width: 0;
-  max-height: 60vh;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  /* T-216 added a tab bar above the panels; cap the column at the preview row's height
+     (stage is 100vh-460 at most plus ~66 px of chrome = 100vh-394, with 60vh above that)
+     so row 1 is still set by the preview, not by the library. */
+  max-height: min(60vh, calc(100vh - 394px));
+}
+.libraryTabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 4px;
+}
+.libraryTabs button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.libraryTabs button[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.libraryPanel {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* The panel scrolls, not the whole column. */
+  overflow: hidden auto;
 }
 .centre {
   grid-area: centre;
@@ -30,6 +60,10 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+.inspectorTitle {
+  margin: 0;
+  font-size: 15px;
+}
 .preview {
   grid-area: preview;
   min-width: 0;
@@ -37,23 +71,32 @@
 .strip {
   grid-area: strip;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-@media (max-width: 1100px) {
+/*
+ * T-219: the three-column layout holds from the desktop down to the transport bar's floor.
+ * The old ≤1100px two-area stack put the whole library below the timeline, so on a 700 px
+ * tall laptop adding media or browsing effects meant scrolling past it all. The preview
+ * stage is height-capped (max-height: calc(100vh - 460px)), so a narrower column only
+ * shrinks the letterbox frame: the visible picture is unchanged. The library keeps its
+ * T-216 height cap and scrolling panel (no max-height override in this range).
+ *
+ * The floor: the transport bar must stay one row, and its controls (play 7.5rem min,
+ * "Back to start", the scrubber, the time readout) need ~503 px of the preview column.
+ * Column = W - 492 here, so 3 columns hold for 996..1100 px windows; below 996 the bar
+ * cannot fit one row in the narrower column (and the two-column layout of the old ≤1100
+ * range is worse: it drops the library again), so the page stacks to one column.
+ */
+@media (max-width: 1100px) and (min-width: 996px) {
   .page {
-    grid-template-columns: minmax(0, 1fr) 320px;
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas:
-      "preview centre"
-      "strip centre"
-      "library centre";
-  }
-  .library {
-    max-height: none;
+    grid-template-columns: 160px minmax(0, 1fr) 300px;
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 995px) {
   .page {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
@@ -62,5 +105,10 @@
       "strip"
       "centre"
       "library";
+  }
+  /* One long column: the library sits at the end of the page and grows with its content
+     (same as the old 900 px behaviour; the breakpoint moved with the bar-floor logic). */
+  .library {
+    max-height: none;
   }
 }
